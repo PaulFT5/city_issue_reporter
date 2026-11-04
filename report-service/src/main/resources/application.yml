@@ -4,6 +4,26 @@ server:
 spring:
   application:
     name: report-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/${POSTGRES_DB:cityissues}
+    username: ${POSTGRES_USER:cityissues}
+    password: ${POSTGRES_PASSWORD:cityissues}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # Flyway owns the schema
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:29092}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  mvc:
+    problemdetails:
+      enabled: true
+
+app:
+  photos-dir: ${PHOTOS_DIR:./data/photos}
 
 management:
   endpoints:

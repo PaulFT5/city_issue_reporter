@@ -1,0 +1,47 @@
+package com.cityissues.report.proposal;
+
+import com.cityissues.events.Crew;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.time.Instant;
+import java.util.List;
+
+final class ProposalDtos {
+    private ProposalDtos() {
+    }
+
+    record MergeRequest(
+            @Schema(description = "At least two report ids; the first one is kept, the others are merged into it")
+            @NotNull @Size(min = 2) List<@NotNull Long> reportIds,
+            @NotBlank @Size(max = 1000) String reason) {
+    }
+
+    record DispatchRequest(
+            @NotNull Long reportId,
+            @NotNull Crew crew,
+            @Schema(description = "1 = urgent, 3 = low") @NotNull @Min(1) @Max(3) Integer priority,
+            @NotBlank @Size(max = 1000) String reason) {
+    }
+
+    record ProposalDto(
+            long id,
+            Proposal.Kind kind,
+            List<Long> reportIds,
+            Crew crew,
+            Integer priority,
+            String reason,
+            Proposal.Status status,
+            Instant createdAt,
+            Instant decidedAt) {
+
+        static ProposalDto of(Proposal p) {
+            return new ProposalDto(p.getId(), p.getKind(), List.copyOf(p.getReportIds()), p.getCrew(),
+                    p.getPriority(), p.getReason(), p.getStatus(), p.getCreatedAt(), p.getDecidedAt());
+        }
+    }
+}

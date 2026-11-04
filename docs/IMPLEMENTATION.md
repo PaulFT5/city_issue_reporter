@@ -13,8 +13,8 @@ Only one phase is in progress at a time.
 
 | # | Phase | Status | Date |
 |---|---|---|---|
-| 0 | Project setup | 🔄 in progress | 2026-11-04 |
-| 1 | Report Service (single writer) | ⬜ todo | |
+| 0 | Project setup | ✅ done | 2026-11-04 |
+| 1 | Report Service (single writer) | ✅ done | 2026-11-04 |
 | 2 | City Dashboard Service (read model) | ⬜ todo | |
 | 3 | Web Application | ⬜ todo | |
 | 4 | MCP Server | ⬜ todo | |
@@ -31,21 +31,21 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 **Goal:** an empty but runnable skeleton. Every app and the infrastructure start with one command.
 
 **Issues to decide**
-- [x] **JDK/Maven:** neither is on PATH. → **Decided:** build inside Docker (multi-stage Maven image), plus a Maven wrapper (`mvnw`) so IntelliJ can build and run locally with a JDK 21 it downloads.
-- [x] **Java version:** → **Decided:** Java 21 LTS.
-- [x] **Spring Boot + Spring AI versions:** → **Decided:** Spring Boot 4.1.2 + Spring AI 2.0.2 (Spring AI 2.0.2 is built against Boot 4.1.2); springdoc 3.2.0.
-- [x] **Git:** → **Decided:** local git + a GitHub repo (you create the empty repo; we push). `.gitignore` covers `.env`, `.impeccable/`, `target/`, `.idea/workspace.xml` and IDE caches.
-- [x] Remove the IntelliJ `src/Main.java` stub. → **Decided:** yes, the module folders replace it.
+- ✅ **JDK/Maven:** neither is on PATH. → **Decided:** build inside Docker (multi-stage Maven image), plus a Maven wrapper (`mvnw`) so IntelliJ can build and run locally with a JDK 21 it downloads.
+- ✅ **Java version:** → **Decided:** Java 21 LTS.
+- ✅ **Spring Boot + Spring AI versions:** → **Decided:** Spring Boot 4.1.2 + Spring AI 2.0.2 (Spring AI 2.0.2 is built against Boot 4.1.2); springdoc 3.2.0.
+- ✅ **Git:** → **Decided:** local git + a GitHub repo (you create the empty repo; we push). `.gitignore` covers `.env`, `.impeccable/`, `target/`, `.idea/workspace.xml` and IDE caches.
+- ✅ Remove the IntelliJ `src/Main.java` stub. → **Decided:** yes, the module folders replace it.
 
 **Tasks**
-- [x] Multi-module Maven: `events`, `report-service`, `dashboard-service`, `mcp-server`, `agent` (+ `web` folder)
-- [x] `docker-compose.yml`: Postgres, Kafka (KRaft), Kafka UI (kafbat), nginx for `web`
-- [x] One shared multi-stage `Dockerfile` (build arg `MODULE`) used by every app
-- [x] `.env.example` (+ local `.env`, git-ignored)
-- [x] Health endpoint in every app (`/actuator/health`)
-- [ ] Maven wrapper (`mvnw`) - needs Docker running
-- [ ] Verified with `docker compose up --build`
-- [ ] First commit + push to GitHub
+- ✅ Multi-module Maven: `events`, `report-service`, `dashboard-service`, `mcp-server`, `agent` (+ `web` folder)
+- ✅ `docker-compose.yml`: Postgres, Kafka (KRaft), Kafka UI (kafbat), nginx for `web`
+- ✅ One shared multi-stage `Dockerfile` (build arg `MODULE`) used by every app
+- ✅ `.env.example` (+ local `.env`, git-ignored)
+- ✅ Health endpoint in every app (`/actuator/health`)
+- ✅ Maven wrapper (`mvnw`), generated via Docker
+- ✅ Verified with `docker compose up --build`: all 8 containers up, 4 apps healthy, web + Kafka UI return 200
+- ✅ First commit + push to GitHub (github.com/PaulFT5/city_issue_reporter)
 
 **Done when:** `docker compose up --build` shows every container running or healthy.
 
@@ -55,20 +55,27 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 **Goal:** the only service that writes the DB. It publishes events to Kafka.
 
 **Issues to decide**
-- [ ] Data model: report, crew, proposal; issue types; severity; status flow (NEW → ASSIGNED → FIXED, MERGED)
-- [ ] Photo upload: size limit, allowed formats, storage path on the Docker volume, how photos are served
-- [ ] Event publishing: send after commit, or a simple outbox table
-- [ ] Event format (JSON schema in `events`) and topic names
-- [ ] Schema management: Flyway, or JPA auto-DDL
-- [ ] Seed data: about 30 reports around a chosen city, with a few deliberate duplicates
+- ✅ **Data model** → **Decided:**
+  - **Report:** type, description, pin, optional photo, severity (default MEDIUM), status, crew, priority 1–3, merged-into id, created time.
+  - **Crews:** a fixed list: ROADS, LIGHTING, SANITATION.
+  - **Type → crew:** Road and Pedestrian hazards → Roads, Lighting → Lighting, Waste & cleanliness → Sanitation, Other → no default.
+  - **Status:** NEW → ASSIGNED → FIXED, or NEW/ASSIGNED → MERGED.
+  - **Proposal:** MERGE (first report is kept) or DISPATCH (crew + priority), with a reason. PENDING → APPROVED or REJECTED; approving applies the change.
+- ✅ **Photo upload** → **Decided:** optional; JPEG, PNG or WebP (checked by file content, not by header); at most 5 MB (413 if larger). Stored on the `photos` volume under a random name; served at `/api/reports/{id}/photo`.
+- ✅ **Event publishing** → **Decided:** sent after the DB transaction commits. No outbox (an event is lost if Kafka is down at that moment); outbox stays a possible extra.
+- ✅ **Event format** → **Decided:** JSON records in `events` with a `type` field. One topic, `city-reports`: keyed by report id, 1 partition (global order), unlimited retention.
+- ✅ **Schema management** → **Decided:** Flyway (`V1__init.sql`); JPA only validates.
+- ✅ **Seed data** → **Decided:** 30 reports in **Timișoara**, spread over yesterday, with 5 duplicate clusters plus one same-place-different-type decoy. `POST /api/seed` works only on an empty DB.
+- ✅ **City scope** → **Decided:** Timișoara only; pins outside the city box are rejected (400).
 
 **Tasks**
-- [ ] Entities + repositories
-- [ ] REST endpoints + Swagger (springdoc)
-- [ ] Photo upload
-- [ ] Proposals: create / list / approve / reject (approving applies the change)
-- [ ] Kafka publishing of all events
-- [ ] Seed endpoint
+- ✅ Entities + repositories
+- ✅ REST endpoints + Swagger (springdoc): `localhost:8081/swagger-ui.html`
+- ✅ Photo upload
+- ✅ Proposals: create / list / approve / reject (approving applies the change)
+- ✅ Kafka publishing of all events
+- ✅ Seed endpoint
+- ✅ Verified: report with photo → `ReportCreated` on `city-reports`; merge + dispatch approvals → `ReportsMerged`, `CrewAssigned`; mark fixed → `ReportStatusChanged`; bad input returns 400/409/413
 
 **Done when:** a report created through Swagger appears as a message in Kafka UI.
 
@@ -184,3 +191,16 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 | 2026-11-04 | 0 | Spring Boot 4.1.2 + Spring AI 2.0.2 + springdoc 3.2.0 | Latest stable compatible set |
 | 2026-11-04 | 0 | One shared Dockerfile with a `MODULE` build arg | Less duplication than one per app |
 | 2026-11-04 | 0 | Ports: web 8080, report 8081, dashboard 8082, mcp 8083, agent 8084, Kafka UI 8090, Kafka 29092 (host), Postgres 5432 | Fixed and easy to remember |
+| 2026-11-04 | 0 | Repo: github.com/PaulFT5/city_issue_reporter (private), branch `main` | Created by the user |
+| 2026-11-04 | 0 | From `.claude/`, commit only `skills/` + `settings.json`; GSD and other installed tooling stay git-ignored | Teammates get the same skills without ~600 tooling files |
+| 2026-11-04 | 0 | `.gitattributes` forces LF for `mvnw` and `*.sh` | Windows line endings break shell scripts inside Linux containers |
+| 2026-11-04 | – | UI stays Phase 3 | It needs the Report + Dashboard APIs; no rework against mock data |
+| 2026-11-04 | – | Own tracker, not the GSD workflow | GSD duplicates this file and is too heavy for 7 days |
+| 2026-11-04 | 1 | Timișoara only; pins outside the city are rejected | Keeps the demo focused |
+| 2026-11-04 | 1 | Publish after commit, no outbox | Simple; outbox only if the supervisor wants more |
+| 2026-11-04 | 1 | One topic `city-reports`, 1 partition, unlimited retention | Global order makes replay rebuild the read model exactly |
+| 2026-11-04 | 1 | Flyway for the schema | Versioned SQL, easy to show |
+| 2026-11-04 | 1 | Separate merge and dispatch proposal endpoints | Matches the two MCP propose tools |
+
+## Open blockers
+- GitHub plugin needs `GITHUB_PERSONAL_ACCESS_TOKEN` (optional; plain `git push` already works).
