@@ -1,5 +1,6 @@
 package com.cityissues.report.proposal;
 
+import com.cityissues.report.proposal.ProposalDtos.ApproveRequest;
 import com.cityissues.report.proposal.ProposalDtos.DispatchRequest;
 import com.cityissues.report.proposal.ProposalDtos.MergeRequest;
 import com.cityissues.report.proposal.ProposalDtos.ProposalDto;
@@ -50,9 +51,11 @@ class ProposalController {
     }
 
     @PostMapping("/{id}/approve")
-    @Operation(summary = "Approve a proposal", description = "Applies the merge or dispatch and publishes the event.")
-    ProposalDto approve(@PathVariable long id) {
-        return service.approve(id);
+    @Operation(summary = "Approve a proposal",
+            description = "Applies the merge or dispatch and publishes the event. For a dispatch the admin may send "
+                    + "a different severity and/or priority; the proposal records the values that were applied.")
+    ProposalDto approve(@PathVariable long id, @Valid @RequestBody(required = false) ApproveRequest changes) {
+        return service.approve(id, changes);
     }
 
     @PostMapping("/{id}/reject")

@@ -45,6 +45,21 @@ public class PhotoStorage {
         }
     }
 
+    /** Same checks for bytes the app already has (the bundled seed photos). */
+    public String save(byte[] data) {
+        String extension = detectExtension(java.util.Arrays.copyOf(data, Math.min(12, data.length)));
+        if (extension == null) {
+            throw new IllegalArgumentException("Seed photo is not a JPEG, PNG or WebP image");
+        }
+        String name = UUID.randomUUID() + "." + extension;
+        try {
+            Files.write(dir.resolve(name), data);
+            return name;
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not store photo", e);
+        }
+    }
+
     /** Best effort: a missing file is not an error. */
     public void delete(String name) {
         try {

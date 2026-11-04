@@ -4,6 +4,19 @@ server:
 spring:
   application:
     name: mcp-server
+  ai:
+    mcp:
+      server:
+        name: city-issues
+        version: 0.1.0
+        type: SYNC
+        protocol: STREAMABLE          # endpoint: POST /mcp (SSE is deprecated in Spring AI 2.0)
+        annotation-scanner:
+          enabled: true
+
+app:
+  report-url: ${REPORT_URL:http://localhost:8081}
+  dashboard-url: ${DASHBOARD_URL:http://localhost:8082}
 
 management:
   endpoints:

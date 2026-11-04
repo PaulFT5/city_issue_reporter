@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · City Issue Reporter</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Settings: /settings?role=user shows USER, ?role=admin shows ADMIN. Only Language works for now. */
+:root { --bg:#111213; --panel:#1a1b1d; --el:#222326; --seam:#2c2d31; --text:#ececec; --muted:#9a9ca0;
+  --lime:#c6f432; --on-lime:#111213; --r:6px; color-scheme:dark; }
+* { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 Geist,system-ui,sans-serif; }
+::selection { background:var(--lime); color:var(--on-lime); }
+:focus-visible { outline:2px solid var(--lime); outline-offset:2px; }
+.page { max-width:640px; margin:0 auto; padding:24px 20px 64px; display:flex; flex-direction:column; gap:20px; }
+.back { align-self:flex-start; display:inline-flex; align-items:center; gap:6px; color:var(--muted); text-decoration:none; padding:6px 8px; border-radius:var(--r); }
+.back:hover { color:var(--text); background:var(--el); }
+.ic { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+h1 { margin:0; font-size:28px; font-weight:600; letter-spacing:-.01em; }
+.profile { background:var(--panel); border:1px solid var(--seam); border-radius:18px; padding:22px 22px 22px 24px; display:flex; align-items:center; gap:16px; }
+.profile .who { flex:1; display:flex; flex-direction:column; gap:2px; }
+.profile .name { font-size:24px; font-weight:700; letter-spacing:.04em; }
+.profile .sub { color:var(--muted); font-size:14px; }
+.profile .role { align-self:flex-start; margin-top:6px; font:12px 'Geist Mono',monospace; color:var(--on-lime); background:var(--lime); border-radius:10px; padding:1px 8px; }
+.avatar { width:64px; height:64px; border-radius:50%; background:var(--el); border:1px solid var(--seam); display:grid; place-items:center; }
+.avatar .ic { width:30px; height:30px; }
+.group { background:var(--panel); border:1px solid var(--seam); border-radius:18px; overflow:hidden; }
+.item { display:flex; align-items:center; gap:14px; padding:14px 18px; border-top:1px solid var(--seam); }
+.item:first-child { border-top:0; }
+.item .ico { width:36px; height:36px; border-radius:10px; background:var(--el); display:grid; place-items:center; }
+.item .txt { flex:1; display:flex; flex-direction:column; }
+.item .t { font-weight:600; } .item .d { color:var(--muted); font-size:13px; }
+.item.off { opacity:.4; cursor:not-allowed; }
+.soon { font-size:12px; color:var(--muted); border:1px solid var(--seam); border-radius:10px; padding:0 8px; }
+.seg { display:inline-flex; background:var(--el); border:1px solid var(--seam); border-radius:var(--r); padding:2px; }
+.seg button { font:inherit; color:var(--muted); background:none; border:0; border-radius:4px; padding:6px 12px; cursor:pointer; }
+.seg button[aria-pressed="true"] { background:var(--lime); color:var(--on-lime); font-weight:600; }
+.note { color:var(--muted); font-size:13px; text-align:center; margin:0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+</svg>
+<main class="page">
+  <a class="back" id="back" href="/"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg><span id="back-t"></span></a>
+  <h1 data-i18n="sTitle">Settings</h1>
+
+  <section class="profile" aria-label="User details">
+    <div class="who"><span class="name" id="name">USER</span><span class="sub" id="sub"></span><span class="role" id="role">user</span></div>
+    <span class="avatar" aria-hidden="true"><svg class="ic"><use href="#i-user"/></svg></span>
+  </section>
+
+  <section class="group">
+    <div class="item off" aria-disabled="true"><span class="ico"><svg class="ic"><use href="#i-user"/></svg></span><span class="txt"><span class="t" data-i18n="sAccount"></span><span class="d" data-i18n="sAccountD"></span></span><span class="soon" data-i18n="sSoon"></span></div>
+    <div class="item off" aria-disabled="true"><span class="ico"><svg class="ic"><use href="#i-key"/></svg></span><span class="txt"><span class="t" data-i18n="sSecurity"></span><span class="d" data-i18n="sSecurityD"></span></span><span class="soon" data-i18n="sSoon"></span></div>
+  </section>
+
+  <section class="group">
+    <div class="item"><span class="ico"><svg class="ic"><use href="#i-globe"/></svg></span><span class="txt"><span class="t" data-i18n="sLanguage"></span><span class="d" data-i18n="sLangName"></span></span>
+      <span class="seg" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ro">RO</button></span></div>
+    <div class="item off" aria-disabled="true"><span class="ico"><svg class="ic"><use href="#i-bell"/></svg></span><span class="txt"><span class="t" data-i18n="sNotif"></span><span class="d" data-i18n="sNotifD"></span></span><span class="soon" data-i18n="sSoon"></span></div>
+    <div class="item off" aria-disabled="true"><span class="ico"><svg class="ic"><use href="#i-moon"/></svg></span><span class="txt"><span class="t" data-i18n="sAppearance"></span><span class="d" data-i18n="sAppearanceD"></span></span><span class="soon" data-i18n="sSoon"></span></div>
+  </section>
+
+  <section class="group">
+    <div class="item off" aria-disabled="true"><span class="ico"><svg class="ic"><use href="#i-shield"/></svg></span><span class="txt"><span class="t" data-i18n="sPrivacy"></span><span class="d" data-i18n="sPrivacyD"></span></span><span class="soon" data-i18n="sSoon"></span></div>
+    <div class="item off" aria-disabled="true"><span class="ico"><svg class="ic"><use href="#i-info"/></svg></span><span class="txt"><span class="t" data-i18n="sAbout"></span><span class="d" data-i18n="sAboutD"></span></span><span class="soon" data-i18n="sSoon"></span></div>
+  </section>
+  <p class="note" data-i18n="sOnlyLang"></p>
+</main>
+<script src="i18n.js"></script>
+<script>
+(() => {
+  const role = (new URLSearchParams(location.search).get('role') || 'user').toLowerCase() === 'admin' ? 'admin' : 'user';
+  let lang = localStorage.getItem('lang') || 'en';
+  const t = (k) => (I18N[lang] || I18N.en)[k] ?? I18N.en[k] ?? k;
+  function apply() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+    document.getElementById('name').textContent = role.toUpperCase();
+    document.getElementById('role').textContent = role;
+    document.getElementById('sub').textContent = t(role === 'admin' ? 'sAdminSub' : 'sUserSub');
+    document.getElementById('back').href = role === 'admin' ? '/admin' : '/';
+    document.getElementById('back-t').textContent = t(role === 'admin' ? 'sBackConsole' : 'sBackMap');
+    document.title = `${t('sTitle')} · City Issue Reporter`;
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lang]'); if (!b) return;
+    lang = b.dataset.lang; localStorage.setItem('lang', lang); apply(); // same key as both apps
+  });
+  apply();
+})();
+</script>
+</body>
+</html>

@@ -17,8 +17,8 @@ Only one phase is in progress at a time.
 | 1 | Report Service (single writer) | ✅ done | 2026-11-04 |
 | 2 | City Dashboard Service (read model) | ✅ done | 2026-11-04 |
 | 3 | Web Application | ✅ done | 2026-11-04 |
-| 4 | MCP Server | ⬜ todo | |
-| 5 | Triage Agent | ⬜ todo | |
+| 4 | MCP Server | ✅ done | 2026-11-04 |
+| 5 | Triage Agent | ✅ done | 2026-11-04 |
 | 6 | End-to-end and hardening | ⬜ todo | |
 | 7 | Optional extras | ⬜ todo | |
 | 8 | Documentation and demo | ⬜ todo | |
@@ -87,7 +87,7 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 **Issues to decide**
 - ✅ **Rebuild on restart** → **Decided (1A):** in-memory H2; on every start the consumer seeks to the first event and rebuilds everything. A replay-status endpoint shows the events applied. The Dashboard never auto-creates the topic (the Report Service owns its unlimited retention).
 - ✅ **Duplicate / out-of-order events** → **Decided (2A):** order comes from the single partition. Every update is safe to apply twice (a repeated "created" is ignored; the others set fixed values). Unreadable messages and events for unknown reports are logged and skipped.
-- ✅ **Nearby query** → **Decided:** a lat/lon box pre-filter in H2, then exact Haversine distance, nearest first, distance in metres. Defaults: **radius 200 m** (max 2000), same type only, open only; the report itself is excluded. 200 m because citizens can pin from memory, which puts their pins 50–150 m off.
+- ✅ **Nearby query** → **Decided:** a lat/lon box pre-filter in H2, then exact Haversine distance, nearest first, distance in metres. Defaults: **radius 100 m** (max 2000; was 200 m until the Phase 3 UI review), same type only, open only; the report itself is excluded. 200 m because citizens can pin from memory, which puts their pins 50–150 m off.
 - ✅ **Stats** → **Decided:** total; counts by status and by type; created today and yesterday (Timișoara time). Crew load: assigned reports per crew (total + per priority) plus NEW reports waiting for that crew.
 
 **Tasks**
@@ -119,6 +119,8 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 - ✅ End-to-end in a real browser: submit (TM-034, TM-035), approve (#3, #4, #5), reject (#6)
 - ✅ Photo upload from the browser (TM-036, PNG, served at its photo URL; test report then deleted)
 - ✅ Map markers coloured by severity (icon = type, form = status); DESIGN.md written from the build
+- ✅ Citizen page `/` (concept C), console moved to `/admin`, settings page `/settings` (only Language works)
+- [ ] Mobile layout for the citizen page (basic only; to be designed)
 - Note: impeccable finish review ended on "fix" with all scored items resolved; the Admin tab with pending proposals was not re-checked after the last basemap/legend fixes (open for a later polish pass).
 - ✅ nginx proxy config for both APIs (verified: page, /api, /dashboard/api return 200)
 
@@ -130,15 +132,16 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 **Goal:** a remote MCP server with 6 tools; it never writes the DB itself.
 
 **Issues to decide**
-- [ ] Transport: Streamable HTTP or SSE (whichever the Spring AI version supports)
-- [ ] Tool parameter and return shapes (`propose_dispatch` should take an optional `severity`, added to the API in Phase 3)
-- [ ] Error handling when a service is down
-- [ ] Protection: an API key, or open (demo only)
+- ✅ **Transport** → **Decided:** Streamable HTTP at `/mcp` (Spring AI 2.0.2; SSE is deprecated).
+- ✅ **Tool shapes** → **Decided:** compact records for the LLM. `list_new_reports` includes each report's nearby same-type candidates (fewer model calls). `propose_dispatch` takes an optional severity. `crew` and `severity` are checked against the enums before any HTTP call.
+- ✅ **Errors** → **Decided:** a service error (400/404/409) becomes a short message with a hint ("do not retry, continue"); an unreachable service becomes "stop and report".
+- ✅ **Protection** → **Decided:** open (demo only), like the Admin tab.
 
 **Tasks**
-- [ ] Read tools: `list_new_reports`, `find_nearby_reports`, `get_report`, `get_crew_load`
-- [ ] Propose tools: `propose_merge`, `propose_dispatch`
-- [ ] Test with MCP Inspector and Claude Code
+- ✅ Read tools: `list_new_reports`, `find_nearby_reports`, `get_report`, `get_crew_load` (marked read-only)
+- ✅ Propose tools: `propose_merge`, `propose_dispatch`
+- ✅ Report Service guard: at most one PENDING proposal per report and kind (409)
+- ✅ Tested over Streamable HTTP with a curl JSON-RPC client: all tools, bad crew, merged report (409), unknown id (404), dashboard stopped (unreachable)
 
 **Done when:** every tool works from MCP Inspector.
 
@@ -148,16 +151,18 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 **Goal:** a morning job that uses the MCP tools to propose merges and dispatches.
 
 **Issues to decide**
-- [ ] Gemini model and free-tier rate limits
-- [ ] Prompt design; guarding against invalid proposals (unknown IDs, wrong crews)
-- [ ] Avoiding duplicate runs and repeated proposals
-- [ ] Schedule time and time zone
+- ✅ **Model** → **Decided:** `GEMINI_MODEL` (default gemini-3.8-flash) with `GEMINI_FALLBACK_MODELS` (default gemini-3.6-flash, gemini-3.5-flash). A busy (503) or quota (429) answer moves to the next model; up to 3 attempts.
+- ✅ **Prompt + guards** → **Decided:** merge first (same type, nearby, same problem; keep the assigned or oldest report), then dispatch with crew, priority and severity. Guarded by the enum checks in the tools, the Report Service checks, the pending-proposal guard, a 120-tool-call budget and a 180 s timeout.
+- ✅ **Duplicates** → **Decided:** "needs triage" = NEW and not in any pending proposal (so a report added a minute ago is included); one run at a time (409).
+- ✅ **Schedule** → **Decided:** 07:00 Europe/Bucharest, same code as the button.
 
 **Tasks**
-- [ ] Spring AI ChatClient + MCP client
-- [ ] System prompt for the triage task
-- [ ] `@Scheduled` job + `POST /run` (documented with OpenAPI)
-- [ ] Run log (what the agent did and why)
+- ✅ Spring AI ChatClient + MCP client (pre-fetches the reports and crew load, then one model conversation)
+- ✅ System prompt (`agent/src/main/resources/prompts/triage-system.st`)
+- ✅ `@Scheduled` job + `POST /api/run` (async, 202) + `GET /api/runs/latest`, `GET /api/runs` (Swagger: `localhost:8084/swagger-ui.html`)
+- ✅ Run log: every tool call, the model used, counts, summary or error (last 10 runs, in memory)
+- ✅ "Triage now" button on the Admin tab (`/agent/api/` via nginx)
+- ✅ Verified on 32 open reports: 6 merges (all seed clusters plus the user's duplicate test reports), 23 dispatches, the Opera lamp decoy kept separate, 2 OTHER reports skipped with reasons; 80 s
 
 **Done when:** `POST /run` on seeded data creates sensible pending proposals.
 
@@ -223,6 +228,20 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 | 2026-11-04 | 3 | Marker colour = severity (low green, medium yellow, high red); icon = type; form = status | User request; severity is what an admin scans for |
 | 2026-11-04 | 3 | A dispatch proposal may set severity (optional); approving applies it and `CrewAssigned` carries it | Severity is AI-suggested, so it needs a write path; citizens still cannot set it |
 | 2026-11-04 | 3 | Seed data gets varied severities (keyword rule); only applies to a fresh seed | The demo map shows all three levels before the first triage run |
+| 2026-11-04 | 4 | MCP over Streamable HTTP, open, tools return compact records | Current Spring AI transport; demo scope |
+| 2026-11-04 | 4 | One pending proposal per report and kind, enforced in the Report Service | The single writer is the only place that stops duplicates across runs |
+| 2026-11-04 | 5 | "Needs triage" = NEW and not in a pending proposal | "Triage now" in a live demo must include a report added a minute ago |
+| 2026-11-04 | 5 | `POST /api/run` is async; the web app polls `/api/runs/latest` | Runs take ~1–2 min; nginx times out at 60 s |
+| 2026-11-04 | 5 | Pre-fetch reports and crew load through MCP before calling Gemini | Fewer model requests (free tier); an empty queue costs nothing |
+| 2026-11-04 | 5 | Fallback models on 503/429 | Free-tier models are often busy or over quota |
+| 2026-11-05 | 3 | Separate pages: `/` citizen app (map, filters, pin-first reporting, report details, "My reports"), `/admin` console, `/settings` (USER / ADMIN) | Citizens and admins see different things; chosen from the impeccable layout gallery (concept C) |
+| 2026-11-05 | 3 | "My reports" = ids remembered in the citizen's browser (no accounts) | No login in scope; enough for the demo |
+| 2026-11-05 | 3 | Citizens see Pending, Assigned and Fixed (filterable) but never Merged | Merged reports live on inside the kept report |
+| 2026-11-04 | 3 | Duplicate search radius 200 m → **100 m** (200 m across), in the Dashboard default, the MCP tools and the agent prompt | User decision; the map shows the same circle the system checks |
+| 2026-11-04 | 3 | UI calls NEW reports "Pending" (grey on the map); the API value stays NEW | Pending = no human decision yet; label-only change, no migration |
+| 2026-11-04 | 3 | Severity is empty until triage (V3 migration); the AI proposes it, the admin approves it or changes it | A default "medium" pretended someone had assessed the report |
+| 2026-11-04 | 3 | Admin may change severity and priority when approving a dispatch (`POST /api/proposals/{id}/approve` with an optional body) | Human stays in control of the AI's judgement |
+| 2026-11-04 | 3 | Proposals heading renamed "AI proposals to review" | Avoids two meanings of "pending" on one screen |
 | 2026-11-04 | 3 | Admin `DELETE /api/reports/{id}` + new `ReportDeleted` event; 409 if the report is in a proposal or has reports merged into it | Remove test/spam reports; the read model drops them, also on replay |
 
 ## Open blockers

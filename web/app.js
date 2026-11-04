@@ -25,6 +25,7 @@
     draft: null,
     selected: null,
     hover: null,
+    edits: {}, // proposal id -> { severity, priority } chosen by the admin
     loaded: false,
     online: true,
     lastSync: null,
@@ -105,7 +106,7 @@
       <span class="pop-code">${icon(r.issueType)}${esc(code(r.id))} · ${esc(t('type.' + r.issueType))}</span>
       <span class="pop-desc">${esc(r.description)}</span>
       ${stepper(r)}
-      <span class="pop-meta">${t('created')} ${esc(when(r.createdAt))} · ${t('severity')}: ${t('sev.' + r.severity)}${esc(crew)}</span>
+      <span class="pop-meta">${t('created')} ${esc(when(r.createdAt))} · ${t('severity')}: ${r.severity ? t('sev.' + r.severity) : t('notAssessed')}${esc(crew)}</span>
     </div>`;
   }
 
@@ -209,15 +210,26 @@
     }
     const r = rs[0];
     if (!r) return '';
-    const sev = p.severity && p.severity !== r.severity
-      ? `${t('sev.' + r.severity)} → ${t('sev.' + p.severity)}` : t('sev.' + r.severity);
     return row(t('kReport'), code(r.id), true) + row(t('kType'), t('type.' + r.issueType))
-      + row(t('severity'), sev) + row(t('kWhat'), r.description);
+      + row(t('kCurrentSev'), r.severity ? t('sev.' + r.severity) : t('notAssessed')) + row(t('kWhat'), r.description);
   }
 
   function proposalOutcome(p) {
     if (p.kind === 'MERGE') return lifecycle(0, { mergedInto: p.reportIds[0] });
     return lifecycle(1, { assignedLabel: `${t('crewName.' + p.crew)} P${p.priority}` });
+  }
+
+  /** The proposal as it would be approved: the AI's values plus the admin's changes. */
+  const effective = (p) => ({ ...p, ...(state.edits[p.id] || {}) });
+
+  function adjustControls(p) {
+    const e = effective(p);
+    const sev = ['HIGH', 'MEDIUM', 'LOW'].map((k) => `<option value="${k}" ${e.severity === k ? 'selected' : ''}>${t('sev.' + k)}</option>`).join('');
+    const pri = [1, 2, 3].map((n) => `<option value="${n}" ${+e.priority === n ? 'selected' : ''}>${t('p' + n)}</option>`).join('');
+    return `<div class="adjust">
+      <label><span class="label">${t('severity')}</span><select data-edit="severity">${e.severity ? '' : `<option value="" selected disabled>${t('choose')}</option>`}${sev}</select></label>
+      <label><span class="label">${t('priority')}</span><select data-edit="priority">${pri}</select></label>
+      <p class="hint">${t('adjustHint')}</p></div>`;
   }
 
   function renderProposals() {
@@ -242,7 +254,8 @@
         <div class="prop-detail">
           <p class="prop-reason">${esc(p.reason)}</p>
           <dl class="facts">${proposalFacts(p)}</dl>
-          <div class="outcome"><span class="label">${t('ifApproved')}</span>${proposalOutcome(p)}</div>
+          ${p.kind === 'DISPATCH' ? adjustControls(p) : ''}
+          <div class="outcome"><span class="label">${t('ifApproved')}</span>${proposalOutcome(effective(p))}</div>
           ${thumbs ? `<div class="thumbs">${thumbs}</div>` : ''}
           <div class="prop-actions">
             <button type="button" class="btn btn-primary" data-act="approve">${icon('check')}${t('approve')}</button>
@@ -259,6 +272,14 @@
     if (pan) fitSelected();
     $('proposals').querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true });
   }
+
+  // Admin changes to severity / priority survive the 5 s refresh.
+  $('proposals').addEventListener('change', (e) => {
+    const sel = e.target.closest('select[data-edit]'); if (!sel) return;
+    const id = +sel.closest('.prop').dataset.id;
+    state.edits[id] = { ...(state.edits[id] || {}), [sel.dataset.edit]: sel.dataset.edit === 'priority' ? +sel.value : sel.value };
+    renderProposals();
+  });
 
   // Hover or keyboard focus on a proposal lights its pins without changing the selection.
   const setHover = (id) => { if (state.hover !== id) { state.hover = id; renderMarkers(); } };
@@ -279,10 +300,24 @@
     const btn = e.target.closest('button[data-act]');
     if (!btn) { focusProposal(id, true); return; }
     const act = btn.dataset.act;
+    const p = state.proposals.find((x) => x.id === id);
+    const eff = p ? effective(p) : {};
+    let opts = { method: 'POST' };
+    let note = '';
+    if (act === 'approve' && p?.kind === 'DISPATCH') {
+      if (!eff.severity) { alertInline(li, t('errChooseSev')); return; }
+      opts = { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ severity: eff.severity, priority: +eff.priority }) };
+      const changes = [];
+      if (eff.severity !== p.severity) changes.push(`${t('severity')} ${p.severity ? t('sev.' + p.severity) : '–'} → ${t('sev.' + eff.severity)}`);
+      if (+eff.priority !== p.priority) changes.push(`P${p.priority} → P${eff.priority}`);
+      if (changes.length) note = ` (${t('changedBy')}: ${changes.join(', ')})`;
+    }
     li.querySelectorAll('button').forEach((b) => (b.disabled = true));
     try {
-      await api(`/api/proposals/${id}/${act}`, { method: 'POST' });
-      log(act === 'approve' ? 'ProposalApproved' : 'ProposalRejected', `#${id}`, true);
+      await api(`/api/proposals/${id}/${act}`, opts);
+      log(act === 'approve' ? 'ProposalApproved' : 'ProposalRejected', `#${id}${note}`, true);
+      delete state.edits[id];
       state.selected = null;
       await refresh();
     } catch (err) {
@@ -307,7 +342,7 @@
 
   // ---------- activity log ----------
   const KIND = { ReportCreated: 'k-new', ProposalCreated: 'k-new', CrewAssigned: 'k-assigned', ProposalApproved: 'k-fixed',
-    ReportStatusChanged: 'k-fixed', ProposalRejected: 'k-rejected', ReportDeleted: 'k-rejected', ReportsMerged: 'k-merged', Replay: 'k-merged' };
+    ReportStatusChanged: 'k-fixed', ProposalRejected: 'k-rejected', ReportDeleted: 'k-rejected', TriageStarted: 'k-new', TriageFinished: 'k-fixed', TriageFailed: 'k-rejected', ReportsMerged: 'k-merged', Replay: 'k-merged' };
   const stamp = (d) => d.toLocaleString(locale(), { timeZone: 'Europe/Bucharest', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
   function log(type, text, fresh = false, at = new Date(), append = false) {
     const li = document.createElement('li');
@@ -440,6 +475,58 @@
     }
   });
 
+  // ---------- triage now (agent runs in the background; we poll its latest run) ----------
+  let triagePoll = null;
+  function triageBusy(on) {
+    $('triage').disabled = on;
+    $('triage-label').textContent = t(on ? 'triaging' : 'triageNow');
+  }
+  function triageMsg(text, kind) { const m = $('triage-msg'); m.textContent = text; m.className = `form-msg ${kind}`; }
+
+  async function runTriage() {
+    triageBusy(true); triageMsg('', '');
+    try {
+      await api('/agent/api/run', { method: 'POST' });
+      log('TriageStarted', t('triaging'), true);
+    } catch (err) {
+      if (err.status !== 409) { // 409: a run is already going; just follow it
+        triageBusy(false);
+        triageMsg(err.status === 503 ? t('triageNoKey') : err.status ? `${t('triageFailed')} ${err.message}` : t('triageOffline'), 'err');
+        log('TriageFailed', err.status === 503 ? t('triageNoKey') : err.message, true);
+        return;
+      }
+    }
+    followRun();
+  }
+
+  function followRun() {
+    clearInterval(triagePoll);
+    triagePoll = setInterval(async () => {
+      let run;
+      try { run = await api('/agent/api/runs/latest'); } catch { return; }
+      if (!run || run.status === 'RUNNING') return;
+      clearInterval(triagePoll); triageBusy(false);
+      await refresh();
+      if (run.status === 'SUCCEEDED') {
+        const n = run.proposalIds.length;
+        triageMsg(run.reportsConsidered === 0 ? t('triageNothing') : t('triageDone', { n, s: run.durationSeconds ?? 0 }), 'ok');
+        log('TriageFinished', `${run.merges} merge(s), ${run.dispatches} dispatch(es) · ${run.durationSeconds ?? 0} s`, true);
+      } else {
+        triageMsg(`${t('triageFailed')} ${run.error}`, 'err');
+        log('TriageFailed', run.error || '', true);
+      }
+    }, 2000);
+  }
+  $('triage').addEventListener('click', runTriage);
+
+  // A run may already be going (page reload, or the morning job): show it.
+  (async () => {
+    try {
+      const run = await api('/agent/api/runs/latest');
+      if (run && run.status === 'RUNNING') { triageBusy(true); followRun(); }
+    } catch { /* agent not reachable yet; the button reports it when clicked */ }
+  })();
+
   // ---------- tabs + language ----------
   function setTab(tab) {
     state.tab = tab;
@@ -452,7 +539,7 @@
     if (tab === 'admin') {
       fitSelected();
     }
-    history.replaceState(null, '', tab === 'admin' ? '#admin' : '#');
+    if (document.body.dataset.page !== 'admin') history.replaceState(null, '', tab === 'admin' ? '#admin' : '#');
   }
   document.querySelectorAll('[role="tab"]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
 
@@ -473,7 +560,7 @@
 
   // ---------- start ----------
   applyLang();
-  setTab(location.hash === '#admin' ? 'admin' : 'citizen');
+  setTab(document.body.dataset.page === 'admin' ? 'admin' : (location.hash === '#admin' ? 'admin' : 'citizen'));
   refresh();
   setInterval(refresh, POLL_MS);
 })();

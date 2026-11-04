@@ -34,21 +34,35 @@ public class ReportService {
         this.events = events;
     }
 
-    /** createdAt is a parameter so the seed data can be spread over the previous day. Severity starts at MEDIUM. */
+    /** A citizen's report. It has no severity until triage. */
     @Transactional
     public ReportDto create(IssueType type, String description, double lat, double lon,
                             MultipartFile photo, Instant createdAt) {
-        return create(type, description, lat, lon, photo, createdAt, null);
+        checkInCity(lat, lon);
+        String photoPath = (photo == null || photo.isEmpty()) ? null : photos.save(photo);
+        return store(type, description, lat, lon, photoPath, createdAt, null);
     }
 
-    /** Seed only: demo reports that already carry a severity (citizens cannot set it). */
+    /**
+     * Seed only: demo reports with a bundled photo. createdAt is a parameter so the seed can be spread
+     * over the previous day.
+     */
     @Transactional
-    public ReportDto create(IssueType type, String description, double lat, double lon,
-                            MultipartFile photo, Instant createdAt, Severity severity) {
+    public ReportDto createSeed(IssueType type, String description, double lat, double lon,
+                                byte[] photo, Instant createdAt) {
+        checkInCity(lat, lon);
+        String photoPath = photo == null ? null : photos.save(photo);
+        return store(type, description, lat, lon, photoPath, createdAt, null);
+    }
+
+    private static void checkInCity(double lat, double lon) {
         if (!Timisoara.contains(lat, lon)) {
             throw Errors.badRequest("The pin must be inside Timișoara");
         }
-        String photoPath = (photo == null || photo.isEmpty()) ? null : photos.save(photo);
+    }
+
+    private ReportDto store(IssueType type, String description, double lat, double lon, String photoPath,
+                            Instant createdAt, Severity severity) {
         Report r = reports.save(new Report(type, description.strip(), lat, lon, photoPath, createdAt, severity));
         events.publishEvent(new ReportCreated(UUID.randomUUID(), Instant.now(), r.getId(), r.getIssueType(),
                 r.getDescription(), r.getLat(), r.getLon(), r.getSeverity(), ReportDto.photoUrl(r),

@@ -4,6 +4,37 @@ server:
 spring:
   application:
     name: agent
+  mvc:
+    problemdetails:
+      enabled: true
+  ai:
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:not-set}     # placeholder so the app starts; a run checks it
+        chat:
+          options:
+            model: ${GEMINI_MODEL:gemini-3.8-flash}
+            temperature: 0.2
+    mcp:
+      client:
+        type: SYNC
+        request-timeout: 30s
+        streamable-http:
+          connections:
+            city:
+              url: ${MCP_URL:http://localhost:8083}
+
+triage:
+  cron: "0 0 7 * * *"          # every morning at 07:00
+  zone: Europe/Bucharest
+  timeout: 180s
+  max-tool-calls: 120
+  # Tried in order when the main model answers "busy" (503) or "rate limited" (429)
+  fallback-models: ${GEMINI_FALLBACK_MODELS:gemini-3.6-flash,gemini-3.5-flash}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
 
 management:
   endpoints:

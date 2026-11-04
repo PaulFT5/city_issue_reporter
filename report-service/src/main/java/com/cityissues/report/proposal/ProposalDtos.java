@@ -31,6 +31,12 @@ final class ProposalDtos {
             @NotBlank @Size(max = 1000) String reason) {
     }
 
+    /** Optional admin changes when approving a dispatch; null fields keep the AI's proposal. */
+    record ApproveRequest(
+            @Schema(description = "Admin's severity; overrides the proposed one") Severity severity,
+            @Schema(description = "Admin's priority 1-3; overrides the proposed one") @Min(1) @Max(3) Integer priority) {
+    }
+
     record ProposalDto(
             long id,
             Proposal.Kind kind,

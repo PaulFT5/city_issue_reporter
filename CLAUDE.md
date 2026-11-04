@@ -14,7 +14,7 @@ Status: proposal written, **waiting for supervisor approval**. Implementation st
 | **City Dashboard Service** | Read copy (H2) built **only from Kafka events**; it can rebuild itself by replaying the topic. Serves nearby reports, stats and crew load. |
 | **Web Application** | Static HTML/JS page with a Leaflet + OpenStreetMap map. Citizen tab: pin, photo, type, submit. Admin tab: approve or reject AI proposals. |
 | **MCP Server** | Spring AI MCP server, remote over HTTP. Calls the services over REST; **never writes the DB itself**. |
-| **Triage Agent** | Spring AI + MCP client + Gemini (free tier). `@Scheduled` every morning, plus `POST /run` for demos. |
+| **Triage Agent** | Spring AI + MCP client + Gemini (free tier). `@Scheduled` every morning, plus `POST /api/run` ("Triage now" button) for demos. Triages every NEW report not already in a pending proposal. |
 
 ## Communication
 - Web App ↔ services: REST (two-way).

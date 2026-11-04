@@ -36,14 +36,24 @@ class ProposalService {
             throw Errors.badRequest("A merge needs at least two different reports");
         }
         openReports(ids);
+        rejectIfPending(Proposal.Kind.MERGE, ids);
         return ProposalDto.of(proposals.save(Proposal.merge(ids, req.reason().strip())));
     }
 
     @Transactional
     ProposalDto proposeDispatch(DispatchRequest req) {
         openReports(List.of(req.reportId()));
+        rejectIfPending(Proposal.Kind.DISPATCH, List.of(req.reportId()));
         return ProposalDto.of(proposals.save(
                 Proposal.dispatch(req.reportId(), req.crew(), req.priority(), req.severity(), req.reason().strip())));
+    }
+
+    /** At most one pending proposal per report and kind, so repeated triage runs cannot pile up duplicates. */
+    private void rejectIfPending(Proposal.Kind kind, List<Long> ids) {
+        for (Proposal p : proposals.findPendingContaining(kind, ids)) {
+            Long report = p.getReportIds().stream().filter(ids::contains).findFirst().orElse(null);
+            throw Errors.conflict("Report " + report + " already has a pending " + kind + " proposal (#" + p.getId() + ")");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -54,7 +64,7 @@ class ProposalService {
 
     /** Applies the proposal. The reports are checked again, because they may have changed since it was made. */
     @Transactional
-    ProposalDto approve(long id) {
+    ProposalDto approve(long id, ProposalDtos.ApproveRequest changes) {
         Proposal p = pending(id);
         List<Report> targets = openReports(p.getReportIds());
         switch (p.getKind()) {
@@ -67,6 +77,10 @@ class ProposalService {
             }
             case DISPATCH -> {
                 Report r = targets.getFirst();
+                if (changes != null) p.adjust(changes.severity(), changes.priority());
+                if (p.getSeverity() == null) {
+                    throw Errors.badRequest("Choose a severity before approving this dispatch");
+                }
                 r.assign(p.getCrew(), p.getPriority(), p.getSeverity());
                 events.publishEvent(new CrewAssigned(UUID.randomUUID(), Instant.now(), r.getId(),
                         p.getCrew(), p.getPriority(), p.getSeverity(), p.getReason()));

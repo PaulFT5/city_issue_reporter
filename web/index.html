@@ -8,110 +8,82 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="citizen.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <!-- Icon paths from Lucide (ISC license) -->
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
-  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
-  <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
   <symbol id="i-ROAD_HAZARD" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
   <symbol id="i-PEDESTRIAN_HAZARD" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><path d="m9 20 3-6 3 6"/><path d="m6 8 6 2 6-2"/><path d="M12 10v4"/></symbol>
   <symbol id="i-LIGHTING" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
   <symbol id="i-WASTE_CLEANLINESS" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
   <symbol id="i-OTHER" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/></symbol>
-  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
 </svg>
 
-<header class="bar">
-  <a class="brand" href="#" aria-label="City Issue Reporter">City Issue Reporter <span class="city">Timișoara</span></a>
-  <nav class="tabs" role="tablist">
-    <button role="tab" id="tab-citizen" aria-controls="panel-citizen" aria-selected="true" data-tab="citizen" data-i18n="tabReport">Report a problem</button>
-    <button role="tab" id="tab-admin" aria-controls="panel-admin" aria-selected="false" data-tab="admin"><span data-i18n="tabAdmin">Admin</span> <span class="count mono" id="pending-count">0</span></button>
+<header class="topbar">
+  <a class="brand" href="/">City Issue Reporter<span class="city">Timișoara</span></a>
+  <nav class="tabs" aria-label="View">
+    <a href="/" aria-current="page" data-i18n="tabReport">Report a problem</a>
+    <a href="/admin" data-i18n="tabAdmin">Admin</a>
   </nav>
-  <div class="bar-right">
-    <span class="live mono" id="live" aria-live="polite"><i></i><span id="live-text">…</span></span>
-    <label class="lang"><span class="sr" data-i18n="language">Language</span>
-      <select id="lang"><option value="en">EN</option><option value="ro">RO</option></select>
-    </label>
+  <div class="right">
+    <label><span class="sr" data-i18n="language">Language</span>
+      <select class="lang" id="lang"><option value="en">EN</option><option value="ro">RO</option></select></label>
+    <a class="avatar" href="/settings?role=user" data-i18n-title="settings" title="Settings"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></a>
   </div>
 </header>
 
-<main class="layout">
-  <section class="map-wrap" aria-label="Map">
-    <div id="map"></div>
-    <fieldset class="filters" id="filters">
-      <legend class="sr" data-i18n="filterLegend">Show reports with status</legend>
-    </fieldset>
-    <div class="map-legend" id="map-legend" aria-hidden="true"></div>
-    <p class="map-hint" id="map-hint" hidden><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span data-i18n="mapHint">Click the map to pin the problem</span></p>
+<div id="map" aria-label="Map"></div>
+
+<div class="overlay column" id="column">
+  <section class="card filters" aria-label="Filters">
+    <div class="frow"><span class="label" data-i18n="cStatus">Status</span><span id="f-status"></span></div>
+    <div class="frow"><span class="label" data-i18n="severity">Severity</span><span id="f-severity"></span></div>
   </section>
+  <section class="card mine-wrap">
+    <div class="bar"><span class="title"><span><span data-i18n="cMyReports">My reports</span>:</span><b id="mine-n">0</b></span><span class="sep" aria-hidden="true"></span>
+      <button class="myreports" id="mine-btn" aria-expanded="false" aria-controls="mine"><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button></div>
+    <div class="mine-list" id="mine" role="list" hidden></div>
+  </section>
+</div>
 
-  <aside class="side">
-    <dl class="stats" id="stats">
-      <div><dt data-i18n="statOpen">Open</dt><dd class="mono" id="s-open">–</dd></div>
-      <div><dt data-i18n="statAssigned">Assigned</dt><dd class="mono" id="s-assigned">–</dd></div>
-      <div><dt data-i18n="statFixed">Fixed</dt><dd class="mono" id="s-fixed">–</dd></div>
-      <div><dt data-i18n="statToday">Today</dt><dd class="mono" id="s-today">–</dd></div>
-    </dl>
+<div class="overlay card legend" id="legend" aria-hidden="true"></div>
 
-    <section class="panel" id="panel-citizen" role="tabpanel" aria-labelledby="tab-citizen">
-      <form id="report-form" novalidate>
-        <h2 class="sr" data-i18n="formTitle">Report a problem</h2>
+<button class="overlay btn primary fab" id="fab" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="cReport">Report a problem</span></button>
+<div class="overlay card hint" id="hint" hidden><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span data-i18n="cTapMap">Tap the map where the problem is</span></div>
 
-        <div class="field">
-          <span class="label" data-i18n="fLocation">Location</span>
-          <p class="pin-status" id="pin-status"><svg class="ic"><use href="#i-pin"/></svg><span id="pin-text" data-i18n="pinNone">Click the map to place a pin</span></p>
-        </div>
+<aside class="overlay card drawer" id="form-drawer" aria-labelledby="form-title">
+  <form id="report-form" novalidate>
+    <div class="dhead"><h2 id="form-title" data-i18n="cReport">Report a problem</h2>
+      <button type="button" class="btn ghost" data-close aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <p class="pin" id="pin-status"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span id="pin-text"></span></p>
+    <p class="area" id="area" hidden></p>
+    <fieldset><legend class="label" data-i18n="cWhat">What is it?</legend><div class="types" id="types"></div></fieldset>
+    <div><label class="label" for="desc" data-i18n="cDescribe">Describe it</label>
+      <textarea id="desc" maxlength="1000" required></textarea></div>
+    <div class="row photo-row">
+      <label class="btn file-btn"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span data-i18n="addPhoto">Add photo</span>
+        <input type="file" id="photo" accept="image/jpeg,image/png,image/webp"></label>
+      <span class="preview" id="photo-preview" hidden></span>
+      <span id="photo-name"></span>
+      <button type="button" class="link" id="photo-clear" hidden data-i18n="remove">Remove</button>
+    </div>
+    <p class="msg" id="form-msg" role="status"></p>
+    <button type="submit" class="btn primary send" id="send" data-i18n="cSend">Send report</button>
+  </form>
+</aside>
 
-        <fieldset class="field">
-          <legend class="label" data-i18n="fType">Type</legend>
-          <div class="types" id="types"></div>
-        </fieldset>
-
-        <div class="field">
-          <label class="label" for="desc" data-i18n="fDesc">Description</label>
-          <textarea id="desc" maxlength="1000" rows="2" required></textarea>
-          <span class="hint mono" id="desc-count">0 / 1000</span>
-        </div>
-
-        <div class="field">
-          <span class="label" data-i18n="fPhoto">Photo (optional)</span>
-          <div class="photo-row">
-            <label class="btn btn-secondary file-btn"><svg class="ic"><use href="#i-camera"/></svg><span data-i18n="addPhoto">Add photo</span>
-              <input type="file" id="photo" accept="image/jpeg,image/png,image/webp"></label>
-            <span id="photo-preview" class="preview" hidden></span>
-            <span class="hint" id="photo-name" data-i18n="photoHint">JPEG, PNG or WebP, up to 5 MB</span>
-            <button type="button" class="link" id="photo-clear" hidden data-i18n="remove">Remove</button>
-          </div>
-        </div>
-
-        <p class="form-msg" id="form-msg" role="status"></p>
-        <button type="submit" class="btn btn-primary" id="submit" data-i18n="submit">Submit report</button>
-      </form>
-    </section>
-
-    <section class="panel" id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
-      <h2 data-i18n="proposalsTitle">Pending proposals</h2>
-      <p class="hint" data-i18n="proposalsHint">Proposed by the triage agent. Nothing changes until you approve.</p>
-      <ul class="proposals" id="proposals"></ul>
-      <div class="crew-head"><h3 data-i18n="crewTitle">Crew load</h3>
-        <p class="legend hint"><i class="sw sw-assigned"></i><span data-i18n="legendAssigned">assigned</span><i class="sw sw-waiting"></i><span data-i18n="legendWaiting">new, waiting</span></p></div>
-      <div class="crews" id="crews"></div>
-    </section>
-
-    <section class="log">
-      <h3 data-i18n="logTitle">Activity</h3>
-      <ol class="log-list mono" id="log" aria-live="polite"></ol>
-    </section>
-  </aside>
-</main>
+<aside class="overlay card drawer" id="detail-drawer" aria-label="Report details"></aside>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="i18n.js"></script>
-<script src="app.js"></script>
+<script src="citizen.js"></script>
 </body>
 </html>

@@ -268,7 +268,7 @@ The system is flat and uses tonal layering. Depth is one graphite step: ground (
 Corners are gently rounded at 6px (rounded.md) for every control: buttons, tabs, chips, type options, inputs and map overlays. Small media and tags use 4px. Popups use 8px. Count badges are pills (10px). Markers, dots and stepper nodes are circles. Crew bars are 6px tall with 3px ends. Icons are 16px stroked line glyphs (2px stroke, round caps and joins) in currentColor, and 14px inside markers, where the icon names the issue type.
 
 ### Named Rules
-**The Status Is Form Rule.** On a marker, hue says the severity, the icon says the issue type and form says the status. New is an outline (ground fill, severity-hue stroke and icon). Assigned is filled (severity-hue fill, ground-coloured icon). Fixed is faded to 55%. Merged is a dashed stroke at 50%. The legend and the stepper repeat the same forms in muted grey. Never encode status or type with a hue.
+**The Status Is Form Rule.** On a marker, hue says the severity, the icon says the issue type and form says the status. Pending (API value NEW, no human decision yet) is a grey outline whatever its severity; severity hue appears only once an admin has approved a dispatch. Assigned is filled (severity-hue fill, ground-coloured icon). Fixed is faded to 55%. Merged is a dashed stroke at 50%. The legend and the stepper repeat the same forms in muted grey. Never encode status or type with a hue.
 
 ## Components
 
@@ -283,7 +283,7 @@ Panel-toned, 52px tall, with a seam below. From left to right: the brand (produc
 ### Buttons
 - **Shape:** gently rounded (6px), 9px 16px, Geist 600, 8px icon gap. Background and border transition over .2s on the system ease.
 - **Primary:** lime with graphite text. On hover it brightens to signal-lime-hover. The form's Submit is full-width at 12px 16px and 15px.
-- **Secondary:** elevated step, seam border, text colour. On hover the border turns muted. Used for Add photo.
+- **Secondary:** elevated step, seam border, text colour. On hover the border turns muted. Used for Add photo and Triage now (lime stays on Approve).
 - **Danger:** transparent with a red border and red text. On hover it gets a 10% red wash. Used for Reject, pushed to the far right of the action row.
 - **Link:** muted underlined text (3px offset) that turns text-coloured on hover.
 - **Disabled:** 50% opacity with a progress cursor.
@@ -331,6 +331,18 @@ A bottom-centre panel pill (500 weight, lime pin icon) asking the citizen to cli
 
 ### Popups
 Elevated step, seam border, 8px radius, fixed 280px width, zero padding. An optional 140px cover photo sits on top. The body (12px 14px 14px, 8px gap) holds a mono muted code line with a muted type icon, a 15px/600 description, the lifecycle stepper and a muted 13px metadata line. Zoom and attribution controls are re-skinned to the panel step and seams.
+
+### Citizen Page (`/`)
+The map fills everything below the shared top bar (the Report a problem / Admin links, language, settings avatar). Floating on the map:
+- **Left column (360px, 8px gaps):** the filter card on top (Status: Pending / Assigned / Fixed; Severity: High / Medium / Low / Not assessed; chips at 5px 12px), then the **My reports** card. Its bar reads "My reports: N" (count in lime mono), then a 1px seam divider, then a 44px arrow button (› closed, ⌄ open). The list is glued under the bar. When open, the column stretches down to 8px above the legend and the list scrolls inside it.
+- **Legend:** bottom-left; severity hues, the grey pending outline, and the 100 m duplicate-check area.
+- **Report button:** bottom-right lime pill. Zoom sits top-right under the bar and shifts left while a drawer is open.
+- **Pin first:** a tap drops a draggable lime pin with a dashed lime 100 m circle (the same radius the system uses for duplicates). The map zooms to 16, and a popup offers "Report a problem here".
+- **Drawers (420px, right; bottom sheet on phones):** the report form, and the report details (photo, pulsing lifecycle stepper, code, type, date, severity, description).
+- **Hidden from citizens:** Merged reports, the activity log and the proposals.
+
+### Settings (`/settings?role=user|admin`)
+Single 640px column. A profile card at the top (18px radius) shows USER or ADMIN at 24/700, a muted subtitle and a lime role tag, with a 64px avatar on the right. Below it, grouped rows (18px radius) with a 36px icon tile, a title and a muted detail. Only Language is active (an EN/RO segmented control, lime when selected). Every other row is at 40% opacity with a "Soon" tag.
 
 ## Do's and Don'ts
 

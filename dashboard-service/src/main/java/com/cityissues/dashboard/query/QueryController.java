@@ -56,7 +56,7 @@ class QueryController {
             description = "Nearest first, with the distance in metres. The report itself is never included.")
     List<NearbyReport> nearby(@PathVariable long id,
                               @Parameter(description = "Search radius in metres (1-2000)")
-                              @RequestParam(defaultValue = "200") @Min(1) @Max(2000) int radiusM,
+                              @RequestParam(defaultValue = "100") @Min(1) @Max(2000) int radiusM,
                               @Parameter(description = "Only reports of the same issue type")
                               @RequestParam(defaultValue = "true") boolean sameType,
                               @Parameter(description = "Only NEW or ASSIGNED reports")

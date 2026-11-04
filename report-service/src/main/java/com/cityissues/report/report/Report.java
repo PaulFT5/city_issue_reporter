@@ -52,7 +52,7 @@ public class Report {
         this.lat = lat;
         this.lon = lon;
         this.photoPath = photoPath;
-        this.severity = severity == null ? Severity.MEDIUM : severity;
+        this.severity = severity; // null until triage: the AI proposes one, an admin approves it
         this.status = ReportStatus.NEW;
         // Postgres keeps microseconds; truncate so the DB and the published event agree exactly
         this.createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);

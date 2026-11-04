@@ -1,21 +1,25 @@
 package com.cityissues.report.seed;
 
 import com.cityissues.events.IssueType;
-import com.cityissues.events.Severity;
 import com.cityissues.report.report.ReportService;
 import com.cityissues.report.web.Errors;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 import static com.cityissues.events.IssueType.LIGHTING;
 import static com.cityissues.events.IssueType.OTHER;
@@ -77,16 +81,22 @@ class SeedController {
         this.reports = reports;
     }
 
-    /** Demo severities so the map shows all three levels before the first triage run. */
-    private static Severity severityOf(String description) {
-        String d = description.toLowerCase();
-        if (d.matches(".*(deep|blocking|whole street|leaking|sharp|knocked over|big hole).*")) return Severity.HIGH;
-        if (d.matches(".*(graffiti|litter|flickering|stray|bench).*")) return Severity.LOW;
-        return Severity.MEDIUM;
+    /** Bundled demo photos: seed-photos/{TYPE}-{1..3}.jpg (Wikimedia Commons, see seed-photos/CREDITS.md). */
+    private static final int PHOTOS_PER_TYPE = 3;
+    private final Random random = new Random();
+
+    private byte[] randomPhoto(IssueType type) {
+        int n = 1 + random.nextInt(PHOTOS_PER_TYPE);
+        try (InputStream in = new ClassPathResource("seed-photos/" + type + "-" + n + ".jpg").getInputStream()) {
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Missing seed photo for " + type, e);
+        }
     }
 
     @PostMapping
-    @Operation(summary = "Load demo reports", description = "Only works on an empty database (409 otherwise).")
+    @Operation(summary = "Load demo reports",
+            description = "Only works on an empty database (409 otherwise). Each report gets a random demo photo of its type.")
     Map<String, Integer> seed() {
         if (reports.count() > 0) {
             throw Errors.conflict("The database already has reports");
@@ -95,8 +105,8 @@ class SeedController {
                 .atTime(7, 0).atZone(ZoneId.of("Europe/Bucharest")).toInstant();
         for (int i = 0; i < SEEDS.size(); i++) {
             Seed s = SEEDS.get(i);
-            reports.create(s.type(), s.description(), s.lat(), s.lon(), null,
-                    yesterday.plus(Duration.ofMinutes(25L * i)), severityOf(s.description()));
+            reports.createSeed(s.type(), s.description(), s.lat(), s.lon(), randomPhoto(s.type()),
+                    yesterday.plus(Duration.ofMinutes(25L * i)));
         }
         return Map.of("created", SEEDS.size());
     }

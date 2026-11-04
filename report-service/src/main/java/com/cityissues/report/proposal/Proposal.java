@@ -91,6 +91,12 @@ public class Proposal {
     public Crew getCrew() { return crew; }
     public Integer getPriority() { return priority; }
     public Severity getSeverity() { return severity; }
+
+    /** Admin's changes at approval time (null keeps the proposed value). */
+    void adjust(Severity severity, Integer priority) {
+        if (severity != null) this.severity = severity;
+        if (priority != null) this.priority = priority;
+    }
     public String getReason() { return reason; }
     public Status getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
