@@ -64,9 +64,10 @@ public class ReportView {
         return status == ReportStatus.NEW || status == ReportStatus.ASSIGNED;
     }
 
-    public void assign(Crew crew, int priority) {
+    public void assign(Crew crew, int priority, Severity severity) {
         this.crew = crew;
         this.priority = priority;
+        if (severity != null) this.severity = severity;
         this.status = ReportStatus.ASSIGNED;
     }
 

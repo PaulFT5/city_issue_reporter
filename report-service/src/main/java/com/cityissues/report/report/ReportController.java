@@ -13,6 +13,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -72,6 +73,14 @@ class ReportController {
     ResponseEntity<Resource> photo(@PathVariable long id) {
         String path = service.photoPath(id);
         return ResponseEntity.ok().contentType(PhotoStorage.mediaType(path)).body(photos.load(path));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Delete a report (admin)",
+            description = "Removes the report and its photo and publishes ReportDeleted. 409 if the report is part of a proposal or other reports were merged into it.")
+    void delete(@PathVariable long id) {
+        service.delete(id);
     }
 
     @PostMapping("/{id}/fixed")

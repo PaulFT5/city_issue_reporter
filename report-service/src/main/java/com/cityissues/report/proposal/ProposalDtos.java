@@ -1,6 +1,7 @@
 package com.cityissues.report.proposal;
 
 import com.cityissues.events.Crew;
+import com.cityissues.events.Severity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -25,6 +26,8 @@ final class ProposalDtos {
             @NotNull Long reportId,
             @NotNull Crew crew,
             @Schema(description = "1 = urgent, 3 = low") @NotNull @Min(1) @Max(3) Integer priority,
+            @Schema(description = "Optional: sets the report's severity on approval; omit to keep the current one")
+            Severity severity,
             @NotBlank @Size(max = 1000) String reason) {
     }
 
@@ -34,6 +37,7 @@ final class ProposalDtos {
             List<Long> reportIds,
             Crew crew,
             Integer priority,
+            Severity severity,
             String reason,
             Proposal.Status status,
             Instant createdAt,
@@ -41,7 +45,7 @@ final class ProposalDtos {
 
         static ProposalDto of(Proposal p) {
             return new ProposalDto(p.getId(), p.getKind(), List.copyOf(p.getReportIds()), p.getCrew(),
-                    p.getPriority(), p.getReason(), p.getStatus(), p.getCreatedAt(), p.getDecidedAt());
+                    p.getPriority(), p.getSeverity(), p.getReason(), p.getStatus(), p.getCreatedAt(), p.getDecidedAt());
         }
     }
 }

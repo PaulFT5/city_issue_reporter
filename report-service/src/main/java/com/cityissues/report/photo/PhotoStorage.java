@@ -45,6 +45,15 @@ public class PhotoStorage {
         }
     }
 
+    /** Best effort: a missing file is not an error. */
+    public void delete(String name) {
+        try {
+            Files.deleteIfExists(dir.resolve(name).normalize());
+        } catch (IOException e) {
+            org.slf4j.LoggerFactory.getLogger(PhotoStorage.class).warn("Could not delete photo {}: {}", name, e.getMessage());
+        }
+    }
+
     public Resource load(String name) {
         return new FileSystemResource(dir.resolve(name));
     }

@@ -43,7 +43,7 @@ class ProposalService {
     ProposalDto proposeDispatch(DispatchRequest req) {
         openReports(List.of(req.reportId()));
         return ProposalDto.of(proposals.save(
-                Proposal.dispatch(req.reportId(), req.crew(), req.priority(), req.reason().strip())));
+                Proposal.dispatch(req.reportId(), req.crew(), req.priority(), req.severity(), req.reason().strip())));
     }
 
     @Transactional(readOnly = true)
@@ -67,9 +67,9 @@ class ProposalService {
             }
             case DISPATCH -> {
                 Report r = targets.getFirst();
-                r.assign(p.getCrew(), p.getPriority());
+                r.assign(p.getCrew(), p.getPriority(), p.getSeverity());
                 events.publishEvent(new CrewAssigned(UUID.randomUUID(), Instant.now(), r.getId(),
-                        p.getCrew(), p.getPriority(), p.getReason()));
+                        p.getCrew(), p.getPriority(), p.getSeverity(), p.getReason()));
             }
         }
         p.decide(Proposal.Status.APPROVED);

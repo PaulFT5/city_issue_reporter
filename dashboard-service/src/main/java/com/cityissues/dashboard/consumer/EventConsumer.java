@@ -5,6 +5,7 @@ import com.cityissues.dashboard.model.ReportViewRepository;
 import com.cityissues.events.CityEvent;
 import com.cityissues.events.CrewAssigned;
 import com.cityissues.events.ReportCreated;
+import com.cityissues.events.ReportDeleted;
 import com.cityissues.events.ReportStatusChanged;
 import com.cityissues.events.ReportsMerged;
 import com.cityissues.events.Topics;
@@ -69,17 +70,27 @@ class EventConsumer extends AbstractConsumerSeekAware {
                 }
                 yield true;
             }
-            case CrewAssigned e -> update(e.reportId(), r -> r.assign(e.crew(), e.priority()));
+            case CrewAssigned e -> update(e.reportId(), r -> r.assign(e.crew(), e.priority(), e.severity()));
             case ReportsMerged e -> e.mergedReportIds().stream()
                     .map(id -> update(id, r -> r.mergeInto(e.reportId())))
                     .reduce(true, Boolean::logicalAnd);
             case ReportStatusChanged e -> update(e.reportId(), r -> r.setStatus(e.newStatus()));
+            case ReportDeleted e -> remove(e.reportId());
         };
         if (applied) {
             status.applied(record.offset(), event.occurredAt());
         } else {
             status.skipped(record.offset());
         }
+    }
+
+    private boolean remove(long reportId) {
+        if (!reports.existsById(reportId)) {
+            log.warn("Delete for unknown report {} ignored", reportId);
+            return false;
+        }
+        reports.deleteById(reportId);
+        return true;
     }
 
     private boolean update(long reportId, Consumer<ReportView> change) {

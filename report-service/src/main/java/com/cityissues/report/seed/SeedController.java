@@ -1,6 +1,7 @@
 package com.cityissues.report.seed;
 
 import com.cityissues.events.IssueType;
+import com.cityissues.events.Severity;
 import com.cityissues.report.report.ReportService;
 import com.cityissues.report.web.Errors;
 import io.swagger.v3.oas.annotations.Operation;
@@ -76,6 +77,14 @@ class SeedController {
         this.reports = reports;
     }
 
+    /** Demo severities so the map shows all three levels before the first triage run. */
+    private static Severity severityOf(String description) {
+        String d = description.toLowerCase();
+        if (d.matches(".*(deep|blocking|whole street|leaking|sharp|knocked over|big hole).*")) return Severity.HIGH;
+        if (d.matches(".*(graffiti|litter|flickering|stray|bench).*")) return Severity.LOW;
+        return Severity.MEDIUM;
+    }
+
     @PostMapping
     @Operation(summary = "Load demo reports", description = "Only works on an empty database (409 otherwise).")
     Map<String, Integer> seed() {
@@ -87,7 +96,7 @@ class SeedController {
         for (int i = 0; i < SEEDS.size(); i++) {
             Seed s = SEEDS.get(i);
             reports.create(s.type(), s.description(), s.lat(), s.lon(), null,
-                    yesterday.plus(Duration.ofMinutes(25L * i)));
+                    yesterday.plus(Duration.ofMinutes(25L * i)), severityOf(s.description()));
         }
         return Map.of("created", SEEDS.size());
     }

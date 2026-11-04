@@ -2,8 +2,10 @@ package com.cityissues.report.report;
 
 import com.cityissues.events.IssueType;
 import com.cityissues.events.ReportCreated;
+import com.cityissues.events.ReportDeleted;
 import com.cityissues.events.ReportStatus;
 import com.cityissues.events.ReportStatusChanged;
+import com.cityissues.events.Severity;
 import com.cityissues.report.photo.PhotoStorage;
 import com.cityissues.report.web.Errors;
 import jakarta.persistence.criteria.Predicate;
@@ -32,15 +34,22 @@ public class ReportService {
         this.events = events;
     }
 
-    /** createdAt is a parameter so the seed data can be spread over the previous day. */
+    /** createdAt is a parameter so the seed data can be spread over the previous day. Severity starts at MEDIUM. */
     @Transactional
     public ReportDto create(IssueType type, String description, double lat, double lon,
                             MultipartFile photo, Instant createdAt) {
+        return create(type, description, lat, lon, photo, createdAt, null);
+    }
+
+    /** Seed only: demo reports that already carry a severity (citizens cannot set it). */
+    @Transactional
+    public ReportDto create(IssueType type, String description, double lat, double lon,
+                            MultipartFile photo, Instant createdAt, Severity severity) {
         if (!Timisoara.contains(lat, lon)) {
             throw Errors.badRequest("The pin must be inside Timișoara");
         }
         String photoPath = (photo == null || photo.isEmpty()) ? null : photos.save(photo);
-        Report r = reports.save(new Report(type, description.strip(), lat, lon, photoPath, createdAt));
+        Report r = reports.save(new Report(type, description.strip(), lat, lon, photoPath, createdAt, severity));
         events.publishEvent(new ReportCreated(UUID.randomUUID(), Instant.now(), r.getId(), r.getIssueType(),
                 r.getDescription(), r.getLat(), r.getLon(), r.getSeverity(), ReportDto.photoUrl(r),
                 r.getCreatedAt()));
@@ -71,6 +80,33 @@ public class ReportService {
             throw Errors.notFound("Photo");
         }
         return path;
+    }
+
+    /**
+     * Admin removal of a report and its photo. Refused (409) when the report is part of a proposal
+     * or other reports were merged into it, so the history stays consistent.
+     */
+    @Transactional
+    public void delete(long id) {
+        Report r = find(id);
+        if (reports.existsByMergedIntoId(id)) {
+            throw Errors.conflict("Other reports are merged into this report");
+        }
+        if (reports.countProposalLinks(id) > 0) {
+            throw Errors.conflict("The report is part of a proposal");
+        }
+        String photo = r.getPhotoPath();
+        reports.delete(r);
+        events.publishEvent(new ReportDeleted(UUID.randomUUID(), Instant.now(), id));
+        if (photo != null) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            photos.delete(photo);
+                        }
+                    });
+        }
     }
 
     @Transactional

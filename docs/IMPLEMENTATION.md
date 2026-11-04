@@ -16,7 +16,7 @@ Only one phase is in progress at a time.
 | 0 | Project setup | ✅ done | 2026-11-04 |
 | 1 | Report Service (single writer) | ✅ done | 2026-11-04 |
 | 2 | City Dashboard Service (read model) | ✅ done | 2026-11-04 |
-| 3 | Web Application | ⬜ todo | |
+| 3 | Web Application | ✅ done | 2026-11-04 |
 | 4 | MCP Server | ⬜ todo | |
 | 5 | Triage Agent | ⬜ todo | |
 | 6 | End-to-end and hardening | ⬜ todo | |
@@ -104,16 +104,23 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 **Goal:** a map UI for citizens and an admin tab for proposals.
 
 **Issues to decide**
-- [ ] CORS, or an nginx reverse proxy (one origin)
-- [ ] Admin access: a simple tab with no auth, or a basic password
-- [ ] Map default city and zoom
-- [ ] Showing photos in marker popups
-- [ ] Run `/impeccable init` before starting
+- ✅ **CORS or proxy** → **Decided:** nginx reverse proxy, one origin (`localhost:8080`). `/api/…` → Report Service; `/dashboard/api/…` → Dashboard (prefix stripped, since both services use `/api`). No CORS config.
+- ✅ **Admin access** → **Decided:** a plain tab, no auth (demo only; noted as a known limitation).
+- ✅ **Map default** → **Decided:** centred on Timișoara, zoom 14.
+- ✅ **Photos in popups** → **Decided:** a small thumbnail in the popup; click opens it full size.
+- ✅ Ran `/impeccable init` → `PRODUCT.md` (UI in English with a Romanian selector; desktop + phone browser)
 
 **Tasks**
-- [ ] Citizen tab: pin, photo, type, description, submit
-- [ ] Map markers colored by type and status
-- [ ] Admin tab: pending proposals with approve / reject
+- ✅ Citizen tab: pin, photo, type, description, submit
+- ✅ Map markers: icon = type, ring colour = status; status filter; photo thumbnail in popups
+- ✅ Admin tab: pending proposals with approve / reject, map highlight, crew load
+- ✅ Language selector: English (default) / Romanian (also `?lang=ro`)
+- ✅ Stats strip, live refresh every 5 s, activity log of changes
+- ✅ End-to-end in a real browser: submit (TM-034, TM-035), approve (#3, #4, #5), reject (#6)
+- ✅ Photo upload from the browser (TM-036, PNG, served at its photo URL; test report then deleted)
+- ✅ Map markers coloured by severity (icon = type, form = status); DESIGN.md written from the build
+- Note: impeccable finish review ended on "fix" with all scored items resolved; the Admin tab with pending proposals was not re-checked after the last basemap/legend fixes (open for a later polish pass).
+- ✅ nginx proxy config for both APIs (verified: page, /api, /dashboard/api return 200)
 
 **Done when:** the citizen flow and the approve flow work end to end in the browser.
 
@@ -124,7 +131,7 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 
 **Issues to decide**
 - [ ] Transport: Streamable HTTP or SSE (whichever the Spring AI version supports)
-- [ ] Tool parameter and return shapes
+- [ ] Tool parameter and return shapes (`propose_dispatch` should take an optional `severity`, added to the API in Phase 3)
 - [ ] Error handling when a service is down
 - [ ] Protection: an API key, or open (demo only)
 
@@ -207,6 +214,16 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 | 2026-11-04 | 2 | Nearby default radius 200 m, same type, open only | Pins placed from memory can be 50–150 m off |
 | 2026-11-04 | 2 | The MCP server reads from the Dashboard | That is the read copy's job |
 | 2026-11-04 | 2 | Report times truncated to microseconds | Postgres and the events must carry the same value |
+| 2026-11-04 | 3 | nginx reverse proxy, one origin | No CORS; simple to show in the architecture |
+| 2026-11-04 | 3 | Admin tab without auth | Demo only; keeps the scope small |
+| 2026-11-04 | 3 | Photo thumbnails in marker popups | Admins see the problem at a glance |
+| 2026-11-04 | 3 | Dark console look, monochrome + lime palette (chosen on the impeccable decision page) | Credible, not template or toy-like; one accent keeps the demo calm |
+| 2026-11-04 | 3 | OpenStreetMap tiles darkened with a CSS filter | CARTO dark tiles now need an API key |
+| 2026-11-04 | 3 | Polling every 5 s instead of WebSockets | Simple; the activity log still shows events within seconds |
+| 2026-11-04 | 3 | Marker colour = severity (low green, medium yellow, high red); icon = type; form = status | User request; severity is what an admin scans for |
+| 2026-11-04 | 3 | A dispatch proposal may set severity (optional); approving applies it and `CrewAssigned` carries it | Severity is AI-suggested, so it needs a write path; citizens still cannot set it |
+| 2026-11-04 | 3 | Seed data gets varied severities (keyword rule); only applies to a fresh seed | The demo map shows all three levels before the first triage run |
+| 2026-11-04 | 3 | Admin `DELETE /api/reports/{id}` + new `ReportDeleted` event; 409 if the report is in a proposal or has reports merged into it | Remove test/spam reports; the read model drops them, also on replay |
 
 ## Open blockers
 - GitHub plugin needs `GITHUB_PERSONAL_ACCESS_TOKEN` (optional; plain `git push` already works).

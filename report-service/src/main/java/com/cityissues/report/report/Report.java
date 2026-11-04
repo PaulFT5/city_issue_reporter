@@ -45,13 +45,14 @@ public class Report {
     protected Report() {
     }
 
-    Report(IssueType issueType, String description, double lat, double lon, String photoPath, Instant createdAt) {
+    Report(IssueType issueType, String description, double lat, double lon, String photoPath, Instant createdAt,
+           Severity severity) {
         this.issueType = issueType;
         this.description = description;
         this.lat = lat;
         this.lon = lon;
         this.photoPath = photoPath;
-        this.severity = Severity.MEDIUM;
+        this.severity = severity == null ? Severity.MEDIUM : severity;
         this.status = ReportStatus.NEW;
         // Postgres keeps microseconds; truncate so the DB and the published event agree exactly
         this.createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);
@@ -62,9 +63,10 @@ public class Report {
         return status == ReportStatus.NEW || status == ReportStatus.ASSIGNED;
     }
 
-    public void assign(Crew crew, int priority) {
+    public void assign(Crew crew, int priority, Severity severity) {
         this.crew = crew;
         this.priority = priority;
+        if (severity != null) this.severity = severity;
         this.status = ReportStatus.ASSIGNED;
     }
 

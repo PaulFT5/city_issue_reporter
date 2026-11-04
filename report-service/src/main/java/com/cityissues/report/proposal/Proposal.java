@@ -1,6 +1,7 @@
 package com.cityissues.report.proposal;
 
 import com.cityissues.events.Crew;
+import com.cityissues.events.Severity;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -46,6 +47,9 @@ public class Proposal {
     private Crew crew;
 
     private Integer priority;
+
+    @Enumerated(EnumType.STRING)
+    private Severity severity;
     private String reason;
 
     @Enumerated(EnumType.STRING)
@@ -57,22 +61,23 @@ public class Proposal {
     protected Proposal() {
     }
 
-    private Proposal(Kind kind, List<Long> reportIds, Crew crew, Integer priority, String reason) {
+    private Proposal(Kind kind, List<Long> reportIds, Crew crew, Integer priority, Severity severity, String reason) {
         this.kind = kind;
         this.reportIds = new ArrayList<>(reportIds);
         this.crew = crew;
         this.priority = priority;
+        this.severity = severity;
         this.reason = reason;
         this.status = Status.PENDING;
         this.createdAt = Instant.now();
     }
 
     static Proposal merge(List<Long> reportIds, String reason) {
-        return new Proposal(Kind.MERGE, reportIds, null, null, reason);
+        return new Proposal(Kind.MERGE, reportIds, null, null, null, reason);
     }
 
-    static Proposal dispatch(long reportId, Crew crew, int priority, String reason) {
-        return new Proposal(Kind.DISPATCH, List.of(reportId), crew, priority, reason);
+    static Proposal dispatch(long reportId, Crew crew, int priority, Severity severity, String reason) {
+        return new Proposal(Kind.DISPATCH, List.of(reportId), crew, priority, severity, reason);
     }
 
     void decide(Status decision) {
@@ -85,6 +90,7 @@ public class Proposal {
     public List<Long> getReportIds() { return reportIds; }
     public Crew getCrew() { return crew; }
     public Integer getPriority() { return priority; }
+    public Severity getSeverity() { return severity; }
     public String getReason() { return reason; }
     public Status getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }

@@ -18,13 +18,13 @@ Status: proposal written, **waiting for supervisor approval**. Implementation st
 
 ## Communication
 - Web App ↔ services: REST (two-way).
-- Report Service → Kafka → Dashboard: events (one-way): `ReportCreated`, `ReportStatusChanged`, `ReportsMerged`, `CrewAssigned`.
+- Report Service → Kafka → Dashboard: events (one-way): `ReportCreated`, `ReportStatusChanged`, `ReportsMerged`, `CrewAssigned`, `ReportDeleted` (admin removal of test/spam reports).
 - MCP Server ↔ Report Service (proposals) and ↔ Dashboard (queries): REST.
 - Agent ↔ MCP Server: MCP. Agent ↔ Gemini: LLM API.
 
 ## MCP tools
 - Read: `list_new_reports(since)`, `find_nearby_reports(report_id, radius_m)`, `get_report(report_id)`, `get_crew_load()`
-- Propose (creates a **pending** proposal): `propose_merge(report_ids, reason)`, `propose_dispatch(report_id, crew, priority, reason)`
+- Propose (creates a **pending** proposal): `propose_merge(report_ids, reason)`, `propose_dispatch(report_id, crew, priority, severity?, reason)` (severity optional; applied on approval)
 
 **Agent task:** every morning, take yesterday's reports, merge duplicates, and propose a crew and priority for each remaining report while balancing crew workload.
 
@@ -32,7 +32,7 @@ Status: proposal written, **waiting for supervisor approval**. Implementation st
 - Broker: **Apache Kafka** (official image, KRaft mode, no ZooKeeper) + Kafka UI. Not Redpanda.
 - **No GPS and no mobile app**: the location is a manual map pin.
 - **Issue types:** the user picks one from a short list: Road hazard, Pedestrian hazard, Lighting, Waste & cleanliness, Other. Each type maps to a crew (Roads, Lighting, Sanitation). AI may only *suggest* the type.
-- **Severity** (low/medium/high): suggested by AI; defaults to medium without AI.
+- **Severity** (low/medium/high): suggested by AI; defaults to medium without AI. The AI sets it through a dispatch proposal; map markers are coloured by severity.
 - **AI photo categorization (Gemini vision) is optional**, to be done last if time allows.
 - **Duplicates:** Haversine distance + same type, then the agent's LLM compares the descriptions.
 - Photos are stored on a Docker volume; the DB keeps only the path.
