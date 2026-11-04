@@ -15,7 +15,7 @@ Only one phase is in progress at a time.
 |---|---|---|---|
 | 0 | Project setup | ✅ done | 2026-11-04 |
 | 1 | Report Service (single writer) | ✅ done | 2026-11-04 |
-| 2 | City Dashboard Service (read model) | ⬜ todo | |
+| 2 | City Dashboard Service (read model) | ✅ done | 2026-11-04 |
 | 3 | Web Application | ⬜ todo | |
 | 4 | MCP Server | ⬜ todo | |
 | 5 | Triage Agent | ⬜ todo | |
@@ -85,15 +85,16 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 **Goal:** a copy of the data built only from events, used for fast queries.
 
 **Issues to decide**
-- [ ] Rebuild on restart: replay the topic from the beginning (unlimited retention, offset reset)
-- [ ] Duplicate or out-of-order events: idempotent upserts
-- [ ] Nearby query in H2 (Haversine)
-- [ ] Which stats to serve
+- ✅ **Rebuild on restart** → **Decided (1A):** in-memory H2; on every start the consumer seeks to the first event and rebuilds everything. A replay-status endpoint shows the events applied. The Dashboard never auto-creates the topic (the Report Service owns its unlimited retention).
+- ✅ **Duplicate / out-of-order events** → **Decided (2A):** order comes from the single partition. Every update is safe to apply twice (a repeated "created" is ignored; the others set fixed values). Unreadable messages and events for unknown reports are logged and skipped.
+- ✅ **Nearby query** → **Decided:** a lat/lon box pre-filter in H2, then exact Haversine distance, nearest first, distance in metres. Defaults: **radius 200 m** (max 2000), same type only, open only; the report itself is excluded. 200 m because citizens can pin from memory, which puts their pins 50–150 m off.
+- ✅ **Stats** → **Decided:** total; counts by status and by type; created today and yesterday (Timișoara time). Crew load: assigned reports per crew (total + per priority) plus NEW reports waiting for that crew.
 
 **Tasks**
-- [ ] Kafka consumers
-- [ ] H2 read model
-- [ ] Endpoints: reports (filters), nearby, stats, crew load + Swagger
+- ✅ Kafka consumer
+- ✅ H2 read model
+- ✅ Endpoints + Swagger (`localhost:8082/swagger-ui.html`): reports (filters), report, nearby, crew load, stats, replay status
+- ✅ Verified: Dashboard matches the Report Service after the first replay, after a live update, and after a container restart; nearby finds the seed duplicates and skips the Opera lamp decoy
 
 **Done when:** the data matches the Report Service, and is rebuilt correctly after a container restart.
 
@@ -201,6 +202,11 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 | 2026-11-04 | 1 | One topic `city-reports`, 1 partition, unlimited retention | Global order makes replay rebuild the read model exactly |
 | 2026-11-04 | 1 | Flyway for the schema | Versioned SQL, easy to show |
 | 2026-11-04 | 1 | Separate merge and dispatch proposal endpoints | Matches the two MCP propose tools |
+| 2026-11-04 | 2 | In-memory H2, full replay on every start | Rebuild is automatic and can never drift from Kafka |
+| 2026-11-04 | 2 | Repeat-safe updates; skip unreadable events | No extra table; the consumer never gets stuck |
+| 2026-11-04 | 2 | Nearby default radius 200 m, same type, open only | Pins placed from memory can be 50–150 m off |
+| 2026-11-04 | 2 | The MCP server reads from the Dashboard | That is the read copy's job |
+| 2026-11-04 | 2 | Report times truncated to microseconds | Postgres and the events must carry the same value |
 
 ## Open blockers
 - GitHub plugin needs `GITHUB_PERSONAL_ACCESS_TOKEN` (optional; plain `git push` already works).

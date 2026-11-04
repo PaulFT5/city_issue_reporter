@@ -12,6 +12,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 public class Report {
@@ -52,7 +53,8 @@ public class Report {
         this.photoPath = photoPath;
         this.severity = Severity.MEDIUM;
         this.status = ReportStatus.NEW;
-        this.createdAt = createdAt;
+        // Postgres keeps microseconds; truncate so the DB and the published event agree exactly
+        this.createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);
     }
 
     /** Still open: not fixed and not merged into another report. */
