@@ -1,0 +1,9 @@
+**/target/
+.git/
+.idea/
+.claude/
+.impeccable/
+docs/
+web/
+.env
+*.iml
