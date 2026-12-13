@@ -1,5 +1,5 @@
 // City Issue Reporter web app: map, citizen form, admin proposals, live activity log.
-// Reads come from the Dashboard (read model, /dashboard/api); writes go to the Report Service (/api).
+// Reads come from the closest Dashboard region (region.js); writes go to the Report Service (/api).
 (() => {
   'use strict';
 
@@ -386,7 +386,7 @@
     if (inFlight) return; inFlight = true;
     try {
       const [reports, stats, crews, proposals] = await Promise.all([
-        api('/dashboard/api/reports'), api('/dashboard/api/stats'), api('/dashboard/api/crews/load'),
+        api(Region.url('/api/reports')), api(Region.url('/api/stats')), api(Region.url('/api/crews/load')),
         api('/api/proposals?status=PENDING'),
       ]);
       const prevReports = state.reports, prevProposals = state.proposals;
@@ -398,7 +398,7 @@
       else { replayHistory(reports.length); state.loaded = true; if (state.tab === 'admin') fitSelected(); }
       state.online = true; state.lastSync = new Date();
     } catch (err) {
-      state.online = false;
+      state.online = false; Region.failed();
     } finally {
       inFlight = false; renderLive();
     }
@@ -561,6 +561,7 @@
   // ---------- start ----------
   applyLang();
   setTab(document.body.dataset.page === 'admin' ? 'admin' : (location.hash === '#admin' ? 'admin' : 'citizen'));
-  refresh();
+  Region.ready.then(refresh);
+  addEventListener('region-change', refresh); // switched server: reload from the new one right away
   setInterval(refresh, POLL_MS);
 })();

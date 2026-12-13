@@ -49,8 +49,9 @@ body.drawer-open .leaflet-top.leaflet-right { right: 420px; }
 .leaflet-popup-content { margin: 12px 14px; }
 
 /* markers: hue = severity, icon = type, form = status (pending grey outline, assigned filled, fixed faded) */
+.mk { --tc: var(--muted); }
 .s-LOW { --tc: #6fcf97; } .s-MEDIUM { --tc: #ffd166; } .s-HIGH { --tc: #ff6b4a; }
-.mk { --tc: var(--muted); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); border: 2px solid var(--tc); color: var(--tc); cursor: pointer; }
+.mk { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); border: 2px solid var(--tc); color: var(--tc); cursor: pointer; }
 .mk .ic { width: 14px; height: 14px; }
 .mk.NEW { --tc: var(--muted); }
 .mk.ASSIGNED { background: var(--tc); color: var(--bg); }

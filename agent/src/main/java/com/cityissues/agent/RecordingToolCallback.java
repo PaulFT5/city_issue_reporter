@@ -5,6 +5,7 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -22,12 +23,14 @@ class RecordingToolCallback implements ToolCallback {
     private final TriageRun run;
     private final AtomicInteger calls;
     private final int budget;
+    private final AtomicBoolean stopped;
 
-    RecordingToolCallback(ToolCallback delegate, TriageRun run, AtomicInteger calls, int budget) {
+    RecordingToolCallback(ToolCallback delegate, TriageRun run, AtomicInteger calls, int budget, AtomicBoolean stopped) {
         this.delegate = delegate;
         this.run = run;
         this.calls = calls;
         this.budget = budget;
+        this.stopped = stopped;
     }
 
     @Override
@@ -48,6 +51,10 @@ class RecordingToolCallback implements ToolCallback {
     @Override
     public String call(String input, ToolContext context) {
         String tool = TriageService.shortName(getToolDefinition().name());
+        if (stopped.get()) {
+            // The run timed out or moved to another model: a late answer from this attempt must not act any more.
+            throw new IllegalStateException("Triage attempt was stopped; tool call ignored.");
+        }
         if (calls.incrementAndGet() > budget) {
             String stop = "Tool budget exhausted. Stop calling tools and write your summary now.";
             run.step(tool, input, false, stop);

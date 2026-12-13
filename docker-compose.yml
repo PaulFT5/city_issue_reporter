@@ -77,13 +77,41 @@ services:
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }
 
-  dashboard-service:
+  # Read model, copied into 3 simulated regions. Same image; each copy has its own consumer group
+  # (so it gets the whole topic) and an artificial delay standing in for its distance from the user.
+  # The browser pings all three and reads from the fastest (web/region.js).
+  dashboard-eu: &dashboard
     <<: *app
     build: { context: ., args: { MODULE: dashboard-service } }
-    environment:
+    environment: &dashboard-env
       SERVER_PORT: 8080
       KAFKA_BOOTSTRAP: kafka:9092
+      REGION: eu
+      DASHBOARD_GROUP: dashboard-eu
+      REGION_DELAY_MS: 20
     ports: ["8082:8080"]
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  dashboard-us:
+    <<: *dashboard
+    environment:
+      <<: *dashboard-env
+      REGION: us
+      DASHBOARD_GROUP: dashboard-us
+      REGION_DELAY_MS: 120
+    ports: !override ["8085:8080"]
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  dashboard-asia:
+    <<: *dashboard
+    environment:
+      <<: *dashboard-env
+      REGION: asia
+      DASHBOARD_GROUP: dashboard-asia
+      REGION_DELAY_MS: 250
+    ports: !override ["8086:8080"]
     depends_on:
       kafka: { condition: service_healthy }
 
@@ -93,7 +121,7 @@ services:
     environment:
       SERVER_PORT: 8080
       REPORT_URL: http://report-service:8080
-      DASHBOARD_URL: http://dashboard-service:8080
+      DASHBOARD_URL: http://dashboard-eu:8080
     ports: ["8083:8080"]
 
   agent:

@@ -24,9 +24,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -50,6 +50,7 @@ class TriageService {
     private final String systemPrompt;
     private final String apiKey;
     private final Duration timeout;
+    private final Duration firstResponseTimeout;
     private final int maxToolCalls;
     private final String modelName;
     private final String fallbackModels;
@@ -63,6 +64,7 @@ class TriageService {
                   @Value("classpath:prompts/triage-system.st") Resource prompt,
                   @Value("${spring.ai.google.genai.api-key:" + NO_KEY + "}") String apiKey,
                   @Value("${triage.timeout:180s}") Duration timeout,
+                  @Value("${triage.first-response-timeout:60s}") Duration firstResponseTimeout,
                   @Value("${triage.max-tool-calls:120}") int maxToolCalls,
                   @Value("${spring.ai.google.genai.chat.options.model:}") String modelName,
                   @Value("${triage.fallback-models:}") String fallbackModels) throws IOException {
@@ -72,6 +74,7 @@ class TriageService {
         this.systemPrompt = prompt.getContentAsString(StandardCharsets.UTF_8);
         this.apiKey = apiKey;
         this.timeout = timeout;
+        this.firstResponseTimeout = firstResponseTimeout;
         this.maxToolCalls = maxToolCalls;
         this.modelName = modelName;
         this.fallbackModels = fallbackModels;
@@ -112,14 +115,16 @@ class TriageService {
         for (String m : fallbackModels.split(",")) {
             if (!m.isBlank() && !models.contains(m.strip())) models.add(m.strip());
         }
+        long deadline = System.nanoTime() + timeout.toNanos(); // one time budget for the whole run, all attempts
         for (int attempt = 0; ; attempt++) {
             String model = models.get(attempt % models.size());
             try {
                 run.model(model);
-                execute(run, model);
+                execute(run, model, deadline);
                 return;
             } catch (Exception e) {
-                if (attempt >= MAX_ATTEMPTS - 1 || !retryable(e)) throw e;
+                boolean timeLeft = deadline - System.nanoTime() > TimeUnit.SECONDS.toNanos(10);
+                if (attempt >= MAX_ATTEMPTS - 1 || !retryable(e) || !timeLeft) throw e;
                 String next = models.get((attempt + 1) % models.size());
                 run.step("retry", "{}", false, model + " busy (" + rootMessage(e).strip() + "); trying " + next);
                 log.info("Triage run #{}: {} busy, retrying with {}", run.getId(), model, next);
@@ -130,7 +135,8 @@ class TriageService {
 
     private static boolean retryable(Throwable e) {
         String msg = rootMessage(e);
-        return msg.contains("503") || msg.contains("429") || msg.contains("UNAVAILABLE")
+        return e instanceof ModelSilentException
+                || msg.contains("503") || msg.contains("429") || msg.contains("UNAVAILABLE")
                 || msg.contains("RESOURCE_EXHAUSTED") || msg.toLowerCase().contains("high demand");
     }
 
@@ -151,7 +157,12 @@ class TriageService {
         }
     }
 
-    private void execute(TriageRun run, String model) throws Exception {
+    /** The model sent nothing back (no tool call, no answer) in time: a hang, treated like "busy". */
+    static class ModelSilentException extends Exception {
+        ModelSilentException(String message) { super(message); }
+    }
+
+    private void execute(TriageRun run, String model, long deadline) throws Exception {
         // 1. Pre-fetch without the LLM: saves model requests, and an empty queue costs nothing.
         String reports = callTool("list_new_reports", Map.of());
         int count = countReports(reports);
@@ -166,8 +177,9 @@ class TriageService {
 
         // 2. One model conversation; the model calls the propose tools itself.
         AtomicInteger calls = new AtomicInteger();
+        AtomicBoolean stopped = new AtomicBoolean();
         List<ToolCallback> tools = SyncMcpToolCallbackProvider.syncToolCallbacks(mcp).stream()
-                .map(t -> (ToolCallback) new RecordingToolCallback(t, run, calls, maxToolCalls))
+                .map(t -> (ToolCallback) new RecordingToolCallback(t, run, calls, maxToolCalls, stopped))
                 .toList();
         String user = """
                 New reports that need triage (JSON):
@@ -176,16 +188,27 @@ class TriageService {
                 Current crew load (JSON):
                 %s
                 """.formatted(reports, crews);
-        CompletableFuture<String> answer = CompletableFuture.supplyAsync(
-                () -> chat.prompt()
-                        .options(GoogleGenAiChatOptions.builder().model(model).temperature(0.2))
-                        .system(systemPrompt).user(user).toolCallbacks(tools).call().content(), modelPool);
+        Future<String> answer = modelPool.submit(() -> chat.prompt()
+                .options(GoogleGenAiChatOptions.builder().model(model).temperature(0.2))
+                .system(systemPrompt).user(user).toolCallbacks(tools).call().content());
         try {
-            run.succeed(answer.get(timeout.toSeconds(), TimeUnit.SECONDS));
+            // A hung model never errors, so give it a short window to make its first move, then fall back.
+            long firstWait = Math.min(firstResponseTimeout.toNanos(), deadline - System.nanoTime());
+            try {
+                run.succeed(answer.get(Math.max(firstWait, 0), TimeUnit.NANOSECONDS));
+                return;
+            } catch (TimeoutException e) {
+                if (calls.get() == 0) {
+                    throw new ModelSilentException("no response in " + firstResponseTimeout.toSeconds() + " s");
+                }
+            }
+            run.succeed(answer.get(Math.max(deadline - System.nanoTime(), 0), TimeUnit.NANOSECONDS));
         } catch (TimeoutException e) {
-            answer.cancel(true);
             run.fail("Triage took longer than " + timeout.toSeconds() + " s and was stopped. "
                     + "Proposals made so far are kept.");
+        } finally {
+            stopped.set(true);     // a late answer from this attempt cannot call tools any more
+            answer.cancel(true);   // interrupts the model thread
         }
     }
 
@@ -216,6 +239,9 @@ class TriageService {
     }
 
     private String friendly(Throwable e) {
+        if (e instanceof ModelSilentException) {
+            return "Gemini did not respond (" + e.getMessage() + ") on any of the models tried. Try again in a minute.";
+        }
         Throwable root = e;
         while (root.getCause() != null && root.getCause() != root) root = root.getCause();
         String msg = String.valueOf(root.getMessage());

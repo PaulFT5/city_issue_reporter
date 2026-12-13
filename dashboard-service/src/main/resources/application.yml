@@ -14,7 +14,8 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:29092}
     consumer:
-      group-id: dashboard
+      # Each regional copy needs its own group, so every copy receives the whole topic.
+      group-id: ${DASHBOARD_GROUP:dashboard}
       auto-offset-reset: earliest
       properties:
         # The Report Service owns the topic (and its unlimited retention); never auto-create it here.
@@ -22,6 +23,11 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+
+# Simulated regional server (see RegionFilter): name and artificial network delay.
+region:
+  name: ${REGION:local}
+  delay-ms: ${REGION_DELAY_MS:0}
 
 management:
   endpoints:

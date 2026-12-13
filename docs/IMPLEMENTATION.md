@@ -21,6 +21,7 @@ Only one phase is in progress at a time.
 | 5 | Triage Agent | ✅ done | 2026-11-04 |
 | 6 | End-to-end and hardening | ⬜ todo | |
 | 7 | Optional extras | ⬜ todo | |
+| 7a | Regional servers (closest wins) | 🔄 in progress | 2026-12-13 |
 | 8 | Documentation and demo | ⬜ todo | |
 
 Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
@@ -151,7 +152,7 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 **Goal:** a morning job that uses the MCP tools to propose merges and dispatches.
 
 **Issues to decide**
-- ✅ **Model** → **Decided:** `GEMINI_MODEL` (default gemini-3.8-flash) with `GEMINI_FALLBACK_MODELS` (default gemini-3.6-flash, gemini-3.5-flash). A busy (503) or quota (429) answer moves to the next model; up to 3 attempts.
+- ✅ **Model** → **Decided:** `GEMINI_MODEL` (default gemini-3.8-flash) with `GEMINI_FALLBACK_MODELS` (default gemini-3.6-flash, gemini-3.5-flash). A busy (503) or quota (429) answer moves to the next model; up to 3 attempts. A model that stays silent for 60 s (`triage.first-response-timeout`) also moves to the next one; the 180 s timeout covers the whole run, and a stopped attempt can no longer call tools.
 - ✅ **Prompt + guards** → **Decided:** merge first (same type, nearby, same problem; keep the assigned or oldest report), then dispatch with crew, priority and severity. Guarded by the enum checks in the tools, the Report Service checks, the pending-proposal guard, a 120-tool-call budget and a 180 s timeout.
 - ✅ **Duplicates** → **Decided:** "needs triage" = NEW and not in any pending proposal (so a report added a minute ago is included); one run at a time (409).
 - ✅ **Schedule** → **Decided:** 07:00 Europe/Bucharest, same code as the button.
@@ -181,6 +182,26 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 ## Phase 7: Optional extras
 - [ ] Gemini photo categorization (suggests type + severity)
 - [ ] Anything the supervisor asks for: notification service, dead-letter topic + `list_failed_events`
+
+---
+
+## Phase 7a: Regional servers, closest one wins (grade-10 task, 2026-12-13)
+Requirement: several instances simulating servers in different places; the client uses the closest; it must be shown working.
+
+- 🔄 Dashboard copied into 3 regions in compose: `dashboard-eu` (20 ms), `dashboard-us` (120 ms), `dashboard-asia` (250 ms); host ports 8082/8085/8086
+- ✅ Each copy: own Kafka consumer group (gets the whole topic), region name, simulated delay on every `/api` response, `X-Served-By` header, one log line per request
+- ✅ `GET /api/ping` (region, delay, report count) and `PUT /api/admin/delay?ms=` (simulate moving), both in OpenAPI
+- ✅ nginx: `/region/<eu|us|asia>/api/...`; `/dashboard/api/` stays, pointing at EU; MCP server reads from EU
+- ✅ `web/region.js`: pings all regions every 10 s and after a failed read, reads from the fastest, header badge + table (time, report count per region)
+- [ ] Run the demo end to end (Docker Desktop failed to start on 2026-12-13)
+
+**Demo**
+1. Open `/`: badge shows "EU · ~25 ms"; click it for the table; DevTools shows `X-Served-By: eu`.
+2. `curl -X PUT "localhost:8082/api/admin/delay?ms=400"`: within 10 s the badge switches to US.
+3. `docker compose stop dashboard-us`: switches to the next fastest; `start` it again: it replays Kafka and is picked again.
+4. Submit a report: the report count rises in all three regions.
+
+**Done when:** steps 1-4 work from a clean `docker compose up`.
 
 ---
 
@@ -234,6 +255,7 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 | 2026-11-04 | 5 | `POST /api/run` is async; the web app polls `/api/runs/latest` | Runs take ~1–2 min; nginx times out at 60 s |
 | 2026-11-04 | 5 | Pre-fetch reports and crew load through MCP before calling Gemini | Fewer model requests (free tier); an empty queue costs nothing |
 | 2026-11-04 | 5 | Fallback models on 503/429 | Free-tier models are often busy or over quota |
+| 2026-11-10 | 5 | Silent model counts as busy; stopped attempts cannot call tools | gemini-3.8-flash hung without an error, so runs hit the 180 s timeout, and the abandoned calls kept making tool calls |
 | 2026-11-05 | 3 | Separate pages: `/` citizen app (map, filters, pin-first reporting, report details, "My reports"), `/admin` console, `/settings` (USER / ADMIN) | Citizens and admins see different things; chosen from the impeccable layout gallery (concept C) |
 | 2026-11-05 | 3 | "My reports" = ids remembered in the citizen's browser (no accounts) | No login in scope; enough for the demo |
 | 2026-11-05 | 3 | Citizens see Pending, Assigned and Fixed (filterable) but never Merged | Merged reports live on inside the kept report |
@@ -243,6 +265,8 @@ Legend: ⬜ todo · 🔄 in progress · ✅ done · ⏭ skipped
 | 2026-11-04 | 3 | Admin may change severity and priority when approving a dispatch (`POST /api/proposals/{id}/approve` with an optional body) | Human stays in control of the AI's judgement |
 | 2026-11-04 | 3 | Proposals heading renamed "AI proposals to review" | Avoids two meanings of "pending" on one screen |
 | 2026-11-04 | 3 | Admin `DELETE /api/reports/{id}` + new `ReportDeleted` event; 409 if the report is in a proposal or has reports merged into it | Remove test/spam reports; the read model drops them, also on replay |
+| 2026-12-13 | 7a | Copy the Dashboard (not the Report Service) into 3 regions; writes stay central | The read copy already rebuilds from Kafka; one writer keeps the data consistent |
+| 2026-12-13 | 7a | "Closest" = lowest measured round trip, chosen by the browser; distance simulated by a per-region delay | How CDNs and geo-routing decide; on one laptop all containers are equally close |
 
 ## Open blockers
 - GitHub plugin needs `GITHUB_PERSONAL_ACCESS_TOKEN` (optional; plain `git push` already works).

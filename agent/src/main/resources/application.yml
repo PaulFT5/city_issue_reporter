@@ -27,7 +27,8 @@ spring:
 triage:
   cron: "0 0 7 * * *"          # every morning at 07:00
   zone: Europe/Bucharest
-  timeout: 180s
+  timeout: 180s                # whole run, across all model attempts
+  first-response-timeout: 60s  # a model silent this long (no tool call, no answer) counts as busy: try the next one
   max-tool-calls: 120
   # Tried in order when the main model answers "busy" (503) or "rate limited" (429)
   fallback-models: ${GEMINI_FALLBACK_MODELS:gemini-3.6-flash,gemini-3.5-flash}

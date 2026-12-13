@@ -1,5 +1,5 @@
 // Citizen app: browse open reports, report a problem (pin first, then form), follow "My reports".
-// Reads from the Dashboard (/dashboard/api), writes to the Report Service (/api).
+// Reads from the closest Dashboard region (region.js), writes to the Report Service (/api).
 (() => {
   'use strict';
 
@@ -276,7 +276,7 @@
   async function refresh() {
     if (inFlight) return; inFlight = true;
     try {
-      const reports = await api('/dashboard/api/reports');
+      const reports = await api(Region.url('/api/reports'));
       state.reports = new Map(reports.map((r) => [r.id, r]));
       // forget ids that no longer exist (e.g. deleted test reports)
       state.mine = state.mine.filter((id) => state.reports.has(id));
@@ -284,7 +284,7 @@
       renderMarkers(); renderMine();
       if (state.detailId && $('detail-drawer').classList.contains('open')) openDetail(state.detailId);
       if (state.draft) renderPinText();
-    } catch { /* keep the last data; the next poll retries */ } finally { inFlight = false; }
+    } catch { Region.failed(); /* keep the last data; the next poll retries */ } finally { inFlight = false; }
   }
 
   // ---------- language ----------
@@ -303,6 +303,7 @@
   addEventListener('resize', () => document.documentElement.style.setProperty('--legend-h', $('legend').offsetHeight + 'px'));
 
   applyLang();
-  refresh();
+  Region.ready.then(refresh);
+  addEventListener('region-change', refresh); // switched server: reload from the new one right away
   setInterval(refresh, POLL_MS);
 })();
